@@ -24,7 +24,9 @@ fn empty_params(value: Value) -> Result<()> {
 }
 
 /// Pre-local-pairing daemons used the file-locked remote store directly.
-/// This compatibility path never changes the live local pairings.
+/// This compatibility path is read-only: writes now persist version-2
+/// snapshots those daemons cannot parse, so pairing and revocation require
+/// restarting the daemon first.
 pub fn execute_legacy_remote(home: &Path, method: Method, value: Value) -> Result<Value> {
     let remote = super::super::remote::authorization::AuthorizationStore::at_home(home);
     ensure!(
@@ -32,42 +34,13 @@ pub fn execute_legacy_remote(home: &Path, method: Method, value: Value) -> Resul
         "local pairing maintenance requires a newer daemon"
     );
     match method {
-        Method::LocalAuthPair => {
-            let args: LocalAuthPairParams = params(value)?;
-            ensure!(
-                args.replace.is_none(),
-                "--replace requires a newer local daemon"
-            );
-            Ok(serde_json::to_value(LocalAuthPairResult {
-                link: remote.pair(args.rebind.as_deref())?,
-            })?)
-        }
         Method::LocalAuthDevices => {
             empty_params(value)?;
             Ok(Value::Array(remote_devices(&remote)?))
         }
-        Method::LocalAuthRevoke => {
-            let args: LocalAuthRevokeParams = params(value)?;
-            ensure!(
-                args.all != args.device_id.is_some(),
-                "specify a device or --all"
-            );
-            if args.all {
-                ensure!(
-                    !super::store::PairingStore::has_valid_records_at(home)?,
-                    "local pairings also exist; restart with a newer daemon to revoke all devices"
-                );
-                remote.revoke_all()?;
-            } else {
-                ensure!(
-                    remote.revoke(&args.device_id.unwrap())?,
-                    "device grant not found"
-                );
-            }
-            Ok(serde_json::to_value(LocalAuthRevokeResult {
-                revoked: true,
-            })?)
-        }
+        Method::LocalAuthPair | Method::LocalAuthRevoke => anyhow::bail!(
+            "this operation would rewrite the authorization store in a format the running daemon cannot read; restart the daemon and retry"
+        ),
         _ => anyhow::bail!("local pairing maintenance requires a newer daemon"),
     }
 }
@@ -212,5 +185,27 @@ pub async fn handle(
             message: "pairing maintenance failed".into(),
             data: None,
         }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn legacy_remote_writes_fail_closed_instead_of_upgrading_the_store() {
+        let home = tempfile::tempdir().unwrap();
+        std::fs::write(
+            home.path().join("remote-authorization.json"),
+            r#"{"version":1,"public_url":"wss://legacy.example","pairing_ttl":300,"device_ttl":86400,"renew_after":3600,"pairings":{},"devices":{}}"#,
+        )
+        .unwrap();
+        for method in [Method::LocalAuthPair, Method::LocalAuthRevoke] {
+            let error = execute_legacy_remote(home.path(), method, Value::Null).unwrap_err();
+            assert!(
+                error.to_string().contains("restart the daemon"),
+                "unexpected legacy write error: {error:#}"
+            );
+        }
     }
 }
