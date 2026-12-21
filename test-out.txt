@@ -1,8 +1,0 @@
-error: no test target named `cli_parse` in `bsk` package
-help: available test targets:
-    auto_update_handover
-    integration
-    parent_cancel
-    process_env
-    windows_daemon_start
-    windows_update
