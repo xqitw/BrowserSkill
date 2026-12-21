@@ -2,6 +2,13 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "additionalProperties": false,
   "properties": {
+    "rebind": {
+      "description": "Server mode: issue a link that lets a re-installed browser inherit the\nnamed remote device identity instead of creating a new grant.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "replace": {
       "type": [
         "string",

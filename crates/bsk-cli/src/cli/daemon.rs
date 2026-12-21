@@ -35,6 +35,15 @@ pub enum DaemonCmd {
         /// Replace this local browser/device after successful activation.
         #[arg(long, allow_hyphen_values = true, value_parser = parse_device_id)]
         replace: Option<String>,
+        /// Server mode: issue a link that lets a re-installed browser inherit
+        /// the given remote device identity instead of creating a new grant.
+        #[arg(
+            long,
+            allow_hyphen_values = true,
+            value_parser = parse_device_id,
+            conflicts_with = "replace"
+        )]
+        rebind: Option<String>,
     },
 
     /// List local and remote devices (no credentials are displayed).
@@ -257,11 +266,11 @@ pub fn dispatch(cmd: DaemonCmd) -> anyhow::Result<()> {
         DaemonCmd::Start(args) => daemon::start::run_start(args),
         DaemonCmd::Stop => daemon::start::run_stop(),
         DaemonCmd::Restart(args) => daemon::start::run_restart(args),
-        DaemonCmd::Pair { replace } => {
+        DaemonCmd::Pair { replace, rebind } => {
             super::ensure_daemon::ensure_daemon()?;
             let value = maintain(
                 bsk_protocol::Method::LocalAuthPair,
-                serde_json::json!({"replace":replace}),
+                serde_json::json!({"replace":replace,"rebind":rebind}),
             )?;
             println!(
                 "{}",

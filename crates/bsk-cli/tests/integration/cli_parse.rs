@@ -945,12 +945,13 @@ fn parses_hyphen_prefixed_local_device_ids_and_rejects_malformed_flags() {
         };
         assert_eq!(device_id, *id);
 
-        let Command::Daemon(DaemonCmd::Pair { replace }) =
+        let Command::Daemon(DaemonCmd::Pair { replace, rebind }) =
             parse(&["bsk", "daemon", "pair", "--replace", id]).command
         else {
             panic!("expected daemon pair");
         };
         assert_eq!(replace.as_deref(), Some(id.as_str()));
+        assert_eq!(rebind, None);
     }
 
     let Command::Daemon(DaemonCmd::Revoke { device_id, all }) =

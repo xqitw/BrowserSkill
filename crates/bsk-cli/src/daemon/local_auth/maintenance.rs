@@ -39,7 +39,7 @@ pub fn execute_legacy_remote(home: &Path, method: Method, value: Value) -> Resul
                 "--replace requires a newer local daemon"
             );
             Ok(serde_json::to_value(LocalAuthPairResult {
-                link: remote.pair()?,
+                link: remote.pair(args.rebind.as_deref())?,
             })?)
         }
         Method::LocalAuthDevices => {
@@ -103,8 +103,12 @@ pub fn execute(
                     args.replace.is_none(),
                     "--replace is only available for local pairing"
                 );
-                remote.pair()?
+                remote.pair(args.rebind.as_deref())?
             } else {
+                ensure!(
+                    args.rebind.is_none(),
+                    "--rebind is only available in server mode"
+                );
                 local.store.pair(port, args.replace.as_deref())?
             };
             Ok(serde_json::to_value(LocalAuthPairResult { link })?)
