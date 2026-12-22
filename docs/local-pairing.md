@@ -73,9 +73,11 @@ link for a new profile and revoke an unused old device separately.
 Maintenance commands use the running daemon's IPC. When the daemon is absent,
 they hold `daemon.lock` while editing persistent state. A locked but unavailable
 daemon causes a bounded wait and an error. Do not edit `local-pairings.json` by hand.
-When a pre-pairing daemon rejects these IPC methods, existing remote server
-management continues through its separate, file-locked remote grant store. If
-local pairings also exist, use a current daemon for `revoke --all`.
+When a pre-pairing daemon rejects these IPC methods, remote grant listing stays
+read-only against its file-locked remote store; remote pairing and revocation
+require restarting the daemon first, because the upgraded store persists
+version-2 snapshots (structured pairings, used by rebind links) that older
+daemons cannot parse.
 
 ## Connection problems
 

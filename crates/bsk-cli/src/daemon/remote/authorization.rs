@@ -138,6 +138,34 @@ fn date(timestamp: i64) -> String {
 fn hash(token: &str) -> String {
     URL_SAFE_NO_PAD.encode(Sha256::digest(token.as_bytes()))
 }
+/// Persist in the oldest format that can express the state: a store holding
+/// no rebind pairings round-trips as a version-1 snapshot, so pre-rebind
+/// daemons keep reading it and a rollback stays possible. The version-2
+/// shape (structured pairings) is only written once a rebind link exists.
+fn snapshot_value(state: &State) -> serde_json::Value {
+    if state
+        .pairings
+        .values()
+        .all(|pairing| pairing.rebind_to.is_none())
+    {
+        return serde_json::json!({
+            "version": 1,
+            "public_url": state.public_url,
+            "pairing_ttl": state.pairing_ttl,
+            "device_ttl": state.device_ttl,
+            "renew_after": state.renew_after,
+            "pairings": state
+                .pairings
+                .iter()
+                .map(|(hash, pairing)| (hash.clone(), pairing.expires_at))
+                .collect::<BTreeMap<String, i64>>(),
+            "devices": state.devices,
+        });
+    }
+    let mut value = serde_json::to_value(state).expect("serializable authorization store");
+    value["version"] = serde_json::json!(2);
+    value
+}
 pub fn valid_token(token: &str) -> bool {
     (32..=256).contains(&token.len())
         && token
@@ -200,10 +228,9 @@ impl AuthorizationStore {
         }
         let mut state = self.read_state()?;
         let result = work(&mut state)?;
-        state.version = 2;
         let mut file = tempfile::NamedTempFile::new_in(parent)
             .context("create temporary authorization snapshot")?;
-        serde_json::to_writer(file.as_file_mut(), &state)?;
+        serde_json::to_writer(file.as_file_mut(), &snapshot_value(&state))?;
         file.as_file_mut()
             .flush()
             .context("flush authorization snapshot")?;
@@ -730,6 +757,32 @@ mod tests {
         assert!(started.elapsed() >= Duration::from_millis(400));
         drop(lock);
         assert!(store.pair(None).is_ok());
+    }
+
+    #[test]
+    fn snapshots_downgrade_to_version1_while_no_rebind_pairing_exists() {
+        let (_home, store) = setup();
+        let version_of = || {
+            serde_json::from_slice::<serde_json::Value>(&fs::read(&store.path).unwrap()).unwrap()
+                ["version"]
+                .as_u64()
+                .unwrap()
+        };
+        let credential = token();
+        store
+            .exchange(&pairing(&store), request("pair", &credential))
+            .unwrap();
+        assert_eq!(version_of(), 1);
+        // Issuing a rebind link (before it is consumed) requires version 2.
+        let device_id = store.devices().unwrap()[0].device_id.clone();
+        let link = store.pair(Some(&device_id)).unwrap();
+        assert_eq!(version_of(), 2);
+        // Consuming it leaves only plain pairings, so the snapshot falls back.
+        let rebind_credential = link.rsplit_once('#').unwrap().1.to_owned();
+        store
+            .exchange(&rebind_credential, request("pair", &token()))
+            .unwrap();
+        assert_eq!(version_of(), 1);
     }
 
     #[test]
