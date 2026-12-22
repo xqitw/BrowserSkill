@@ -60,15 +60,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Fork: aarch64 同样走 Intel runner 交叉编译——macos-latest 免费池对 darwin
-          # 构建系统性取消（4 轮实测 3 次 cancelled，x86_64/aarch64 各轮轮中招）
+          # Fork: darwin 双腿走 macos-15 (Apple Silicon)——aarch64 原生、x86_64 交叉
+          # 编译（Rust target 不依赖宿主架构，产物形态不变）。runner 沿革：CNB 时代
+          # macos-latest(arm64) 免费池系统性取消（3 次 ~15min cancelled）曾迁
+          # macos-15-intel；2026-12-22 晚起 intel 池高峰期同样 ~15min cancelled
+          # （fork.3 两轮实测），arm64 池容量远大于废弃中的 intel，迁移至此。
           - target: aarch64-apple-darwin
-            os: macos-15-intel
+            os: macos-15
             archive: tar.gz
-          # Fork: x86_64 走 Intel runner 本机构建——macos-latest(arm64) 交叉编译 x86_64
-          # 会在免费池回收窗口被系统性取消（连续 3 次 ~15min cancelled，实测）
           - target: x86_64-apple-darwin
-            os: macos-15-intel
+            os: macos-15
             archive: tar.gz
           # Pin to ubuntu-24.04: ubuntu-latest (ubuntu-26.04) enables the
           # amd64v3 APT variant whose GCC 15 and musl-dev default to
