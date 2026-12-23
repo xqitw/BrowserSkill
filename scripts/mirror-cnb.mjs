@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const CNB_SLUG = process.env.CNB_SLUG || "xqitw/BrowserSkill";
-const GH_REPO = process.env.GH_REPO || "itxq/BrowserSkill";
+const GH_REPO = process.env.GH_REPO || "xqitw/BrowserSkill";
 const GH_REPO_URL = process.env.GH_REPO_URL || `https://github.com/${GH_REPO}.git`;
 const CNB_TOKEN = process.env.CNB_TOKEN;
 const CNB_TOKEN_USER = process.env.CNB_TOKEN_USER_NAME || "itxq";

@@ -16,8 +16,8 @@ pub const DEFAULT_MANIFEST_URL: &str =
 const DOMESTIC_DOWNLOAD_BASE: &str =
     "https://cnb.cool/xqitw/BrowserSkill/-/releases/latest/download";
 const GITHUB_MANIFEST_URL: &str =
-    "https://github.com/itxq/BrowserSkill/releases/latest/download/version.json";
-const GITHUB_RELEASE_BASE: &str = "https://github.com/itxq/BrowserSkill/releases/download";
+    "https://github.com/xqitw/BrowserSkill/releases/latest/download/version.json";
+const GITHUB_RELEASE_BASE: &str = "https://github.com/xqitw/BrowserSkill/releases/download";
 const RECOVERY_HINT: &str = "Check your network/proxy settings and retry `bsk update`.";
 
 #[derive(Debug, thiserror::Error)]

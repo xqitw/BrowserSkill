@@ -10,8 +10,8 @@
     image: docker.cnb.cool/xqitw/docker/dev-base:latest
   env:
     CNB_SLUG: xqitw/BrowserSkill
-    GH_REPO: itxq/BrowserSkill
-    GH_REPO_URL: https://github.com/itxq/BrowserSkill.git
+    GH_REPO: xqitw/BrowserSkill
+    GH_REPO_URL: https://github.com/xqitw/BrowserSkill.git
   stages:
     - name: probe-github-connectivity
       script: |

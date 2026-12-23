@@ -16,7 +16,7 @@ CNB_SLUG="xqitw/BrowserSkill"
 CNB_API="https://api.cnb.cool/${CNB_SLUG}/-/releases"
 CNB_DOWNLOAD_BASE="https://cnb.cool/${CNB_SLUG}/-/releases/download"
 CNB_PUSH_URL="https://itxq:${CNB_TOKEN}@cnb.cool/${CNB_SLUG}.git"
-GH_REPO="${GITHUB_REPOSITORY:-itxq/BrowserSkill}"
+GH_REPO="${GITHUB_REPOSITORY:-xqitw/BrowserSkill}"
 AUTH=(-H "Authorization: Bearer ${CNB_TOKEN}" -H "Accept: application/json")
 
 WORK="$(mktemp -d)"

@@ -132,7 +132,7 @@ fn manifest() -> serde_json::Value {
                 // Realistic GitHub release URL: the domestic rewrite takes the
                 // basename as the same-named asset on the CNB mirror release.
                 "url": format!(
-                    "https://github.com/itxq/BrowserSkill/releases/download/cli-v99.0.0/{filename}",
+                    "https://github.com/xqitw/BrowserSkill/releases/download/cli-v99.0.0/{filename}",
                     filename = asset_filename(platform),
                 ),
                 "sha256": "a".repeat(64),
@@ -279,7 +279,7 @@ fn explicit_manifest_override_keeps_its_asset_urls_and_does_not_use_public_sourc
     let server = Server::new(vec![("/custom.json", 200, manifest_bytes())]);
     let manifest = fetch(&server, Some(&server.url("/custom.json"))).unwrap();
     let expected = format!(
-        "https://github.com/itxq/BrowserSkill/releases/download/cli-v99.0.0/{}",
+        "https://github.com/xqitw/BrowserSkill/releases/download/cli-v99.0.0/{}",
         asset_filename("darwin-arm64"),
     );
     assert_eq!(manifest.assets["darwin-arm64"].url, expected);
