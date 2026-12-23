@@ -52,12 +52,17 @@ jobs:
         env:
           CNB_TOKEN: ${{ secrets.CNB_TOKEN }}
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.event.workflow_run.head_branch }}
         run: |
-          case "$RELEASE_TAG" in
-            cli-v*|ext-v*) bash scripts/sync-cnb.sh "$RELEASE_TAG" ;;
-            *) echo "head_branch '$RELEASE_TAG' is not a release tag; skipping asset sync." ;;
-          esac
+          # workflow_run's head_branch is the default branch for tag-triggered
+          # runs, so resolve the release tag from the sha the source run built.
+          TAGS="$(git tag --points-at HEAD | grep -E '^(cli-v|ext-v)' || true)"
+          if [ -z "$TAGS" ]; then
+            echo "no release tag points at $(git rev-parse --short HEAD); skipping asset sync."
+            exit 0
+          fi
+          for t in $TAGS; do
+            bash scripts/sync-cnb.sh "$t"
+          done
 
       - name: Full mirror (manual dispatch only)
         if: github.event_name == 'workflow_dispatch'
