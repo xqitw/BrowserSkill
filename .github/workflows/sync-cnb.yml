@@ -2,7 +2,7 @@ name: Sync CNB
 
 # Fork: mirror GitHub (code/tags/releases) to cnb.cool/xqitw/BrowserSkill.
 # The CNB repo is a pure read mirror + the domestic `bsk update` source
-# (CNB release attachments + the update-manifest orphan branch).
+# (CNB release attachments via /releases/latest/download/...).
 #
 # Release assets sync on `workflow_run` instead of `release: published`:
 # releases here are created by the release workflows' GITHUB_TOKEN, and
@@ -35,6 +35,9 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
+          # workflow_run 事件的 GITHUB_SHA 即源 run 的 head_sha——显式固定，
+          # 避免 checkout 到默认分支 HEAD 而漏掉打在非 HEAD 上的发版 tag。
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           fetch-depth: 0
 
       - name: Push code and tags to CNB
@@ -55,10 +58,11 @@ jobs:
         run: |
           # workflow_run's head_branch is the default branch for tag-triggered
           # runs, so resolve the release tag from the sha the source run built.
+          # 解析不到 tag 视为故障（GH Release 已发布而 CNB 未同步），判红暴露。
           TAGS="$(git tag --points-at HEAD | grep -E '^(cli-v|ext-v)' || true)"
           if [ -z "$TAGS" ]; then
-            echo "no release tag points at $(git rev-parse --short HEAD); skipping asset sync."
-            exit 0
+            echo "::error::no release tag points at $(git rev-parse --short HEAD) — GH release would silently miss CNB assets"
+            exit 1
           fi
           for t in $TAGS; do
             bash scripts/sync-cnb.sh "$t"

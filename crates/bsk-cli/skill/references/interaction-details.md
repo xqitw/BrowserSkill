@@ -16,7 +16,7 @@
   scroll distance. An optional target is scrolled into view first; without one,
   input lands at the viewport centre. Observe to check the page's response.
 - **Firefox input fidelity**: On Firefox, `click`, `hover`, `press`, `drag`, `wheel`,
-  `raw_mouse` and `fill` dispatch synthetic DOM events by default and return
+  `raw-mouse` and `fill` dispatch synthetic DOM events by default and return
   `input_fidelity: "synthetic"`. If a site checks `event.isTrusted` or CSS `:hover`,
   retry with `--trusted` (or MCP `params.trusted: true`), which uses WebDriver BiDi
   in Firefox enhanced mode (`bsk browser enhance --wait`). `--trusted` is ignored on
@@ -42,8 +42,15 @@ use the token from the matching observe/snapshot/continuation. Neither observati
 replaces `--context`. Never substitute a newer observation into an old decision.
 
 Both endpoints must be visible after preparation. Drag does not auto-scroll
-while held, cross tabs, or synthesize touch gestures. Canvas screenshot-bound
-visual refs are not DOM targets; canvas selectors can receive mouse drags.
+while held, cross tabs, or synthesize touch gestures. Canvas targets have no
+DOM refs: screenshot the visual ref and anchor `click`/`drag` at original PNG
+coordinates with `--capture <id> --image-x/--image-y`
+([Canvas](screenshots-and-canvas.md) has the full workflow). For gestures DOM
+events cannot express on canvas, `bsk raw-mouse` (or `bsk step --action
+raw-mouse`) sends ordered native steps — `kind` is `pressed`/`moved`/`released`
+with viewport `x`/`y`, passed inline via `--actions-json` or as a file via
+`--actions-file`; complete every press/move/release gesture in order. Firefox
+reports `input_fidelity: "synthetic"` for raw-mouse; prefer `--trusted`.
 VOM `[draggable]`, `[drag-handle]` and `[drop-target]` are evidence-based hints,
 not promises that an application will accept a gesture. Some custom targets
 have no detectable hint and need a known selector.

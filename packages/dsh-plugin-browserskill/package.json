@@ -1,7 +1,7 @@
 {
-  "name": "@wxg-prc-cpg/browser-skill-dsh-plugin",
+  "name": "@xqitw/browser-skill-dsh-plugin",
   "description": "DeepSeek Harness plugin that bundles the BrowserSkill skill and on-demand bsk CLI setup",
-  "version": "0.7.1",
+  "version": "0.7.1-fork.3",
   "license": "MIT",
   "publishConfig": {
     "access": "public",
@@ -9,7 +9,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Tencent/BrowserSkill.git",
+    "url": "git+https://github.com/xqitw/BrowserSkill.git",
     "directory": "packages/dsh-plugin-browserskill"
   },
   "homepage": "https://github.com/Tencent/BrowserSkill/tree/main/packages/dsh-plugin-browserskill#readme",

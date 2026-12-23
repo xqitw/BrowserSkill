@@ -79,10 +79,10 @@ export interface TransferErrorOptions {
 }
 
 export const FILE_URL_ACCESS_MESSAGE =
-  "Enable BrowserSkill's 'Allow access to file URLs' permission in the browser extension settings before uploading";
+  "Enable BrowserSkill CE's 'Allow access to file URLs' permission in the browser extension settings before uploading";
 
 export const FILE_URL_ACCESS_RECOVERY =
-  "Open chrome://extensions (or edge://extensions) -> BrowserSkill -> Details -> enable 'Allow access to file URLs', then retry.";
+  "Open chrome://extensions (or edge://extensions) -> BrowserSkill CE -> Details -> enable 'Allow access to file URLs', then retry.";
 
 export function rpcError(
   code: ErrorCode,

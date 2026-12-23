@@ -8,6 +8,7 @@ CLI 和扩展可以分别发布，能否连接由协议兼容性决定。更新�
 基于上游 0.7.1 的 fork 发版。以下条目均为 fork 相对上游基线携带的变更；上方上游段落保持不变。
 
 ### 新增
+- skill 文档补齐 fork 动作面新增的说明：`SKILL.md` 在 `bsk drag` 旁列出 canvas `--capture` 锚定与原生 `raw-mouse`；interaction-details 补 capture 锚定路径与 `bsk raw-mouse` 手势语法（`--actions-json`/`--actions-file` 传入 `pressed`/`moved`/`released`）；step-and-cache 记录 VOM `incomplete` 警告按族的 `detail` 原因。
 
 - 新增 `bsk step --action raw-mouse`（协议 `RawMouseParams`，MCP `bsk_interact` 入口）：按视口坐标下发有序原生 `Input.dispatchMouseEvent` 手势（pressed/moved/released，至多 64 步），接通 `depends_on`/`trusted` 通道——作为 DOM 事件触达不到的 canvas 与复杂控件的逃生口，并回报输入保真度。
 - 新增 `bsk drag --capture <ref> --image-x N --image-y N`：以源元素视觉参照截图上的锚点作为拖拽起点（而非元素作用点），适配元素原点并非抓取点的 canvas 类目标。

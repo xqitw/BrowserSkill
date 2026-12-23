@@ -227,9 +227,10 @@ impl IntentWal {
     pub fn extract_target_summary(method: &Method, params: &Value) -> String {
         match method {
             Method::ToolDrag => {
-                let src = params
-                    .get("source")
-                    .and_then(summarize_locator)
+                // A capture-anchored drag still names its source as a ref, but the
+                // gesture starts at the captured image point, so summarise that point.
+                let src = summarize_visual_point(params)
+                    .or_else(|| params.get("source").and_then(summarize_locator))
                     .unwrap_or_else(|| "source".to_string());
                 let dst = params
                     .get("target")
@@ -1492,19 +1493,20 @@ fn summarize_locator(obj: &Value) -> Option<String> {
     {
         return Some(format!("selector:{}", sanitize_summary_token(sel)));
     }
-    if let (Some(ix), Some(iy)) = (
-        obj.get("image_x").and_then(format_coord),
-        obj.get("image_y").and_then(format_coord),
-    ) {
-        return Some(format!("visual:({ix},{iy})"));
-    }
-    if let (Some(x), Some(y)) = (
-        obj.get("x").and_then(format_coord),
-        obj.get("y").and_then(format_coord),
-    ) {
-        return Some(format!("coords:({x},{y})"));
-    }
-    None
+    summarize_visual_point(obj).or_else(|| {
+        let (x, y) = (
+            obj.get("x").and_then(format_coord)?,
+            obj.get("y").and_then(format_coord)?,
+        );
+        Some(format!("coords:({x},{y})"))
+    })
+}
+
+/// `visual:(x,y)` from top-level image coordinates (`capture_id` anchored input).
+fn summarize_visual_point(obj: &Value) -> Option<String> {
+    let ix = obj.get("image_x").and_then(format_coord)?;
+    let iy = obj.get("image_y").and_then(format_coord)?;
+    Some(format!("visual:({ix},{iy})"))
 }
 
 fn sanitize_summary_token(input: &str) -> String {
@@ -1600,6 +1602,48 @@ mod tests {
                 "{readonly:?} must NEVER be blocked by IntentWal"
             );
         }
+    }
+
+    #[test]
+    fn capture_drag_summarises_the_captured_visual_point() {
+        // capture drag: the source is a ref, the anchor point lives in the top-level
+        // image fields, so the source summary MUST read as `visual:(x,y)`.
+        let capture_drag = json!({
+            "session_id": "sess-canvas",
+            "capture_id": "cap-1",
+            "image_x": 200,
+            "image_y": 318.5,
+            "source": { "ref": "e7" },
+            "delta": { "x": 200, "y": 0 },
+        });
+        let summary = IntentWal::extract_target_summary(&Method::ToolDrag, &capture_drag);
+        assert_eq!(summary, "visual:(200,318.5) -> delta:(200,0)");
+        assert!(summary.contains("visual:(200,318.5)"));
+
+        // Plain DOM drags keep their existing ref/selector -> target/delta shape.
+        assert_eq!(
+            IntentWal::extract_target_summary(
+                &Method::ToolDrag,
+                &json!({ "source": { "ref": "e7" }, "target": { "ref": "e9" } }),
+            ),
+            "ref:e7 -> ref:e9"
+        );
+        assert_eq!(
+            IntentWal::extract_target_summary(
+                &Method::ToolDrag,
+                &json!({ "source": { "selector": "#slider" }, "delta": { "x": 30, "y": 0 } }),
+            ),
+            "selector:#slider -> delta:(30,0)"
+        );
+
+        // Click summaries are untouched: a ref still wins over image coordinates.
+        assert_eq!(
+            IntentWal::extract_target_summary(
+                &Method::ToolClick,
+                &json!({ "ref": "e1", "capture_id": "cap-2", "image_x": 12, "image_y": 34 }),
+            ),
+            "ref:e1"
+        );
     }
 
     #[test]

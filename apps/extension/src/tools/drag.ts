@@ -6,7 +6,7 @@ import { attachDialogs, markDialogCursor } from "./dialogs";
 import { rpcError } from "./errors";
 import { resolveNodeGeometry, scrollElementAndFramesIntoView } from "./frame-geometry";
 import { withInputReady } from "./input-readiness";
-import { type InteractionDeps, modifiersBitfield, resolveActionTarget } from "./interaction";
+import { type InteractionDeps, modifiersBitfield, resolveActionTarget, sleep } from "./interaction";
 import { pointerTransactionDeps } from "./pointer-transaction";
 import {
   type CdpRunner,
@@ -573,22 +573,9 @@ async function dragVisualPoint(
   const cursor = markDialogCursor(deps.cdp, tabId);
   const duration = params.duration_ms ?? 500;
   const steps = Math.max(2, Math.min(48, Math.round(duration / 16)));
-  const pause = async (ms: number) => {
-    if (ms <= 0) return;
-    // Abort-aware: pressing `signal` resolves early so a held key is released
-    // promptly instead of lingering for the full pause (cleanup still runs).
-    await new Promise<void>((resolve) => {
-      const timer = setTimeout(resolve, ms);
-      deps.signal?.addEventListener(
-        "abort",
-        () => {
-          clearTimeout(timer);
-          resolve();
-        },
-        { once: true },
-      );
-    });
-  };
+  // Shared abort-aware sleep (interaction.ts): timers/listeners are always
+  // cleaned up, so long gesture step loops don't accumulate closures.
+  const pause = (ms: number) => sleep(ms, deps.signal);
   try {
     deps.cdp.trackSessionTab?.(ctx.sessionId, tabId);
     // Same cleanup registration as the DOM path: the overlay bypass counter and

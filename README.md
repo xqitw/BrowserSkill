@@ -61,7 +61,7 @@ https://github.com/user-attachments/assets/6111d978-baa6-4a76-92c4-4f51d47ae617
   </tr>
 </table>
 
-Qoder, Qoder CN, and DeepSeek Harness are also supported as skill targets (`bsk install-skill --harness qoder`, `--harness qoder-cn`, and `--harness dsh`), and **[DeepSeek Harness](#deepseek-harness-plugin)** also provides a lightweight plugin (`@wxg-prc-cpg/browser-skill-dsh-plugin`) with bundled skill registration and on-demand `bsk` CLI setup.
+Qoder, Qoder CN, and DeepSeek Harness are also supported as skill targets (`bsk install-skill --harness qoder`, `--harness qoder-cn`, and `--harness dsh`), and **[DeepSeek Harness](#deepseek-harness-plugin)** also provides a lightweight plugin (`@xqitw/browser-skill-dsh-plugin`) with bundled skill registration and on-demand `bsk` CLI setup.
 
 These and other agents that can run shell commands use the same **`bsk` CLI**, and MCP clients can also connect through **`bsk mcp`** ([MCP setup](docs/mcp.md)). You choose the agent and model; BrowserSkill connects it to your browser.
 
@@ -95,12 +95,12 @@ For local automation, you need **an AI agent + the `bsk` CLI + the browser exten
 Send this to your agent:
 
 ```text
-Set up browser-skill on this machine by following https://raw.githubusercontent.com/Tencent/BrowserSkill/main/AGENT_INSTALL.md
+Set up browser-skill on this machine by following https://raw.githubusercontent.com/xqitw/BrowserSkill/main/AGENT_INSTALL.md
 ```
 
 The guide covers CLI installation, skill setup, connection checks, and a first browser task. You will still need to install the extension in the browser you want to use:
 
-**[Install for Chrome](https://chromewebstore.google.com/detail/hhcmgoofomhgciiibhipgmgkgnoenaoi)** · **[Install for Edge](https://microsoftedge.microsoft.com/addons/detail/browserskill/emacgiaaaiojkkpkddmmdfhmokgmnikg)** · **[Firefox guide & builds](docs/firefox.md)**
+**[Install for Chrome](https://chromewebstore.google.com/detail/gioaejdegoglfckapedmlckghpdjgbbe)** · **[Firefox guide & builds](docs/firefox.md)** (Edge build under review)
 
 <details>
 <summary><b>Manual setup</b></summary>
@@ -110,14 +110,14 @@ The guide covers CLI installation, skill setup, connection checks, and a first b
 macOS / Linux:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/Tencent/BrowserSkill/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/xqitw/BrowserSkill/main/install.sh | sh
 export PATH="${BSK_INSTALL_DIR:-$HOME/.local/bin}:$PATH"
 ```
 
 Windows PowerShell:
 
 ```powershell
-irm https://raw.githubusercontent.com/Tencent/BrowserSkill/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/xqitw/BrowserSkill/main/install.ps1 | iex
 ```
 
 By default, the binary is installed under `~/.local/bin`. Check it in the terminal or agent environment that will use it:
@@ -130,7 +130,7 @@ If an already-running agent cannot find `bsk`, restart it to pick up the new PAT
 
 #### 2. Connect the extension
 
-Install it from the [Chrome Web Store](https://chromewebstore.google.com/detail/hhcmgoofomhgciiibhipgmgkgnoenaoi), [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/browserskill/emacgiaaaiojkkpkddmmdfhmokgmnikg), or the Firefox MV3 package on [GitHub Releases](https://github.com/Tencent/BrowserSkill/releases) (see [Firefox guide](docs/firefox.md)), enable the connection and start using it. Local pairing is optional: an unpaired connection stays usable and shows an identity warning. To verify the connection, run `bsk daemon pair` and paste its link into **Connection settings → Pairing link**. Pairing is remembered across restarts and upgrades; a paired connection never automatically skips verification after a failure. See [local pairing](docs/local-pairing.md).
+Install it from the [Chrome Web Store](https://chromewebstore.google.com/detail/gioaejdegoglfckapedmlckghpdjgbbe), the Firefox MV3 package on [GitHub Releases](https://github.com/xqitw/BrowserSkill/releases) (see [Firefox guide](docs/firefox.md)), enable the connection and start using it. Local pairing is optional: an unpaired connection stays usable and shows an identity warning. To verify the connection, run `bsk daemon pair` and paste its link into **Connection settings → Pairing link**. Pairing is remembered across restarts and upgrades; a paired connection never automatically skips verification after a failure. See [local pairing](docs/local-pairing.md).
 
 #### 3. Install the skill for your agent
 
@@ -217,16 +217,16 @@ If the window is absent from the list, confirm you're using the `BSK_HOME` from 
 
 ## DeepSeek Harness plugin
 
-The lightweight [DSH plugin](packages/dsh-plugin-browserskill/README.md) (`@wxg-prc-cpg/browser-skill-dsh-plugin`) packages the canonical `browser-skill` CLI skill for DeepSeek Harness profiles, automatically adds `~/.local/bin` (or a configured `bskPath`) to the host `PATH`, and bundles an on-demand `bsk` CLI + extension setup flow when `bsk` is not yet installed. Under the hood, it shares the exact same `bsk` CLI, daemon (`DSH_SESSION_ID` implicit scoping), and Agent Window runtime as every other agent.
+The lightweight [DSH plugin](packages/dsh-plugin-browserskill/README.md) (`@xqitw/browser-skill-dsh-plugin`) packages the fork `browser-skill` CLI skill for DeepSeek Harness profiles, automatically adds `~/.local/bin` (or a configured `bskPath`) to the host `PATH`, and bundles an on-demand `bsk` CLI + extension setup flow when `bsk` is not yet installed. Under the hood, it shares the exact same `bsk` CLI, daemon (`DSH_SESSION_ID` implicit scoping), and Agent Window runtime as every other agent.
 
 ```sh
-dsh plugin --profile web add @wxg-prc-cpg/browser-skill-dsh-plugin
+dsh plugin --profile web add @xqitw/browser-skill-dsh-plugin
 dsh --profile web
 ```
 
 Replace `web` with your profile name. Invoke `/browser-skill` in a conversation — if `bsk` is missing, the agent runs the bundled installer and guides browser extension connection automatically. No separate `bsk install-skill` step is needed.
 
-[Plugin usage and configuration](packages/dsh-plugin-browserskill/README.md) · [npm package](https://www.npmjs.com/package/@wxg-prc-cpg/browser-skill-dsh-plugin)
+[Plugin usage and configuration](packages/dsh-plugin-browserskill/README.md) · [npm package](https://www.npmjs.com/package/@xqitw/browser-skill-dsh-plugin)
 
 ## Website debugging
 
@@ -331,7 +331,7 @@ A daemon that `bsk` started in the background also checks for a new release ever
 
 `bsk doctor` shows the last update attempt; `update-state.json` in the bsk home keeps its stage, result and error. Updates of one executable run one at a time, even from different bsk homes, through `.bsk.update.lock` (`.bsk.exe.update.lock` on Windows), which stays next to it. Until an update is confirmed, the previous executable stays next to the new one as `.bsk.old-*` (`.bsk.exe.old-*` on Windows); one that is still running remains until its process exits, and a later daemon start removes it. On Windows, self-update renames the running executable, which NTFS supports; where the file system refuses, the update fails and leaves the installation unchanged. bsk supports Windows 10 and Windows Server 2016 or later.
 
-Update the extension through its browser store. If you use the DeepSeek Harness plugin, update it in your profile (`dsh plugin --profile web update @wxg-prc-cpg/browser-skill-dsh-plugin --latest`) and restart that profile. Check `bsk --version`, `bsk status`, and `bsk doctor`. Keep the CLI, running daemon, extension, and optional DSH plugin on matching releases for new features. This README describes the current repository; store builds can lag during review. Check the [changelog](CHANGELOG.md) and [releases](https://github.com/Tencent/BrowserSkill/releases) for availability.
+Update the extension through its browser store. If you use the DeepSeek Harness plugin, update it in your profile re-run `bsk install-skill --harness dsh --json` after CLI upgrades. Check `bsk --version`, `bsk status`, and `bsk doctor`. Keep the CLI, running daemon, extension, and optional DSH plugin on matching releases for new features. This README describes the current repository; store builds can lag during review. Check the [changelog](CHANGELOG.md) and [releases](https://github.com/xqitw/BrowserSkill/releases) for availability.
 
 Managed CLI skills update on daemon startup, `session start`, or `doctor` while their files remain unchanged. Local edits and custom skills are preserved. Start a new agent session to load updated instructions; doctor reports any paused skill updates.
 
@@ -385,7 +385,7 @@ The CLI is built under `target/release/`; load `apps/extension/dist/chrome-mv3/`
 | `packages/ui`, `packages/i18n`, `packages/vom` | Shared UI, localization, and page observation |
 | `evals/browser` | Local test pages and browser capability evaluations |
 
-Run `cargo test --workspace --locked`, `pnpm ext:test`, and `pnpm lint` for the relevant checks. See the [browser evaluation guide](evals/browser/README.md) for reproducible browser cases. Bug reports and focused contributions are welcome through [GitHub Issues](https://github.com/Tencent/BrowserSkill/issues) and pull requests; remove sensitive data before attaching browser evidence.
+Run `cargo test --workspace --locked`, `pnpm ext:test`, and `pnpm lint` for the relevant checks. See the [browser evaluation guide](evals/browser/README.md) for reproducible browser cases. Bug reports and focused contributions are welcome through [GitHub Issues](https://github.com/xqitw/BrowserSkill/issues) and pull requests; remove sensitive data before attaching browser evidence.
 
 For substantial changes to browser interactions, observations, control policy, or CLI/extension communication, we recommend the optional [Agent-driven PR self-check](evals/browser/README.md#optional-agent-driven-pr-self-check) before opening a PR. It tests your current branch through Bsk and records end-to-end evidence. This is not a requirement for opening or merging a PR and does not replace the checks above.
 
@@ -474,8 +474,8 @@ Thank you to everyone who contributes code, documentation, translations, and fee
 <!-- CONTRIBUTORS:END -->
 
 <p align="center">
-  <a href="https://github.com/Tencent/BrowserSkill/graphs/contributors">See contributions on GitHub</a> ·
-  <a href="https://github.com/Tencent/BrowserSkill/issues">Share an issue or idea</a>
+  <a href="https://github.com/xqitw/BrowserSkill/graphs/contributors">See contributions on GitHub</a> ·
+  <a href="https://github.com/xqitw/BrowserSkill/issues">Share an issue or idea</a>
 </p>
 
 ## License

@@ -2,17 +2,17 @@
 # install.sh — install the bsk CLI on macOS and Linux from GitHub Releases.
 #
 # Usage:
-#   curl -fsSL https://raw.githubusercontent.com/itxq/BrowserSkill/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/xqitw/BrowserSkill/main/install.sh | sh
 #
 # Environment overrides:
-#   BSK_REPO         GitHub owner/repo (default: itxq/BrowserSkill)
+#   BSK_REPO         GitHub owner/repo (default: xqitw/BrowserSkill)
 #   BSK_VERSION      Pin CLI version (default: latest from version.json)
 #   BSK_INSTALL_DIR  Install directory (default: $HOME/.local/bin)
 #   BSK_BRANCH       Branch for install_sh raw URL metadata only (unused here)
 
 set -eu
 
-REPO="${BSK_REPO:-itxq/BrowserSkill}"
+REPO="${BSK_REPO:-xqitw/BrowserSkill}"
 INSTALL_DIR="${BSK_INSTALL_DIR:-$HOME/.local/bin}"
 GITHUB="https://github.com/${REPO}"
 

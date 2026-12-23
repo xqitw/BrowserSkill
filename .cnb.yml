@@ -1,5 +1,5 @@
 # CNB 镜像流水线：GitHub 为唯一真源，本仓库（cnb.cool/xqitw/BrowserSkill）为纯镜像
-# + 国内 `bsk update` 源（Release 附件直连 + update-manifest 孤儿分支恒定 raw URL）。
+# + 国内 `bsk update` 源（Release 附件 latest/download 直连，无孤儿分支——该方案已废弃）。
 # 本文件由 GH 侧 main 统一维护，CNB 侧流水线跑时 force 镜像对齐 GH main。
 
 .mirror: &mirror
@@ -21,7 +21,7 @@
         echo "github git 通道可达"
     # git + Release + update 清单镜像统一由 mirror-cnb.mjs 承担（git 为 force
     # 直推形态：main 已放开直推保护，镜像为纯只读，main 只由本流水线写入；
-    # 树一致时幂等跳过）
+    # 每轮无条件全量 force 对齐——与 GH 状态恒等，不做增量幂等判断）
     - name: mirror-from-github
       script: node scripts/mirror-cnb.mjs
 

@@ -149,7 +149,7 @@ fn manifest_bytes() -> Vec<u8> {
 fn fetch(server: &Server, override_url: Option<&str>) -> Result<UpdateManifest> {
     Sources {
         domestic_manifest: &server.url("/domestic.json"),
-        domestic_base: &server.url("/domestic"),
+        domestic_release_base: &server.url("/domestic"),
         github_manifest: &server.url("/github.json"),
     }
     .fetch_manifest(&client(), override_url, "0.1.0", "darwin-arm64")
@@ -193,7 +193,7 @@ fn domestic_manifest_and_all_platform_archives_take_priority() {
             .unwrap();
         assert_eq!(
             candidate.asset.url,
-            server.url(&format!("/domestic/{filename}"))
+            server.url(&format!("/domestic/cli-v99.0.0/{filename}"))
         );
         assert_eq!(
             candidate.asset.fallback_url.unwrap(),
@@ -227,7 +227,7 @@ fn unavailable_or_unusable_domestic_manifests_fall_back_to_github() {
         // Metadata failure does not prevent trying a healthy domestic archive.
         assert_eq!(
             manifest.assets["darwin-arm64"].url,
-            server.url("/domestic/bsk-v99.0.0-aarch64-apple-darwin.tar.gz")
+            server.url("/domestic/cli-v99.0.0/bsk-v99.0.0-aarch64-apple-darwin.tar.gz")
         );
     }
 }
@@ -246,7 +246,7 @@ fn manifest_timeout_falls_back_without_waiting_for_the_slow_source() {
         .unwrap();
     let manifest = Sources {
         domestic_manifest: &slow.url("/version.json"),
-        domestic_base: &slow.base,
+        domestic_release_base: &slow.base,
         github_manifest: &healthy.url("/version.json"),
     }
     .fetch_manifest(&client, None, "0.1.0", "darwin-arm64")

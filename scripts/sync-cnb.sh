@@ -15,8 +15,6 @@ set -euo pipefail
 
 CNB_SLUG="xqitw/BrowserSkill"
 CNB_API="https://api.cnb.cool/${CNB_SLUG}/-/releases"
-CNB_DOWNLOAD_BASE="https://cnb.cool/${CNB_SLUG}/-/releases/download"
-CNB_PUSH_URL="https://itxq:${CNB_TOKEN}@cnb.cool/${CNB_SLUG}.git"
 GH_REPO="${GITHUB_REPOSITORY:-xqitw/BrowserSkill}"
 AUTH=(-H "Authorization: Bearer ${CNB_TOKEN}" -H "Accept: application/json")
 
@@ -25,16 +23,21 @@ trap 'rm -rf "$WORK"' EXIT
 
 cnb_release_id() {
   local tag="$1" code
-  code="$(curl -sS -o /tmp/cnb-rel.json -w '%{http_code}' "${AUTH[@]}" "${CNB_API}/tags/${tag}")"
+  code="$(curl -sS -o "$WORK/cnb-rel.json" -w '%{http_code}' "${AUTH[@]}" "${CNB_API}/tags/${tag}")"
   if [ "$code" = "404" ]; then
     echo "CNB release ${tag} missing, creating"
-    curl -sS -o /tmp/cnb-rel.json "${AUTH[@]}" -X POST "${CNB_API}" \
+    # make_latest pins the CLI release as the CNB latest (the install.sh and
+    # `bsk update` channels resolve /releases/latest/download/...); ext releases
+    # must never take it. prerelease=false keeps the release shown as stable.
+    local make_latest="false"
+    case "$tag" in cli-v*) make_latest="true" ;; esac
+    curl -sS -o "$WORK/cnb-rel.json" "${AUTH[@]}" -X POST "${CNB_API}" \
       -H 'Content-Type: application/json' \
-      -d "{\"tag_name\":\"${tag}\",\"name\":\"${tag}\",\"prerelease\":false,\"body\":\"Mirrored from GitHub release ${tag}.\"}"
-    code="$(curl -sS -o /tmp/cnb-rel.json -w '%{http_code}' "${AUTH[@]}" "${CNB_API}/tags/${tag}")"
+      -d "{\"tag_name\":\"${tag}\",\"name\":\"${tag}\",\"prerelease\":false,\"make_latest\":\"${make_latest}\",\"body\":\"Mirrored from GitHub release ${tag}.\"}"
+    code="$(curl -sS -o "$WORK/cnb-rel.json" -w '%{http_code}' "${AUTH[@]}" "${CNB_API}/tags/${tag}")"
   fi
-  [ "$code" = "200" ] || { echo "CNB release lookup failed: HTTP ${code}" >&2; cat /tmp/cnb-rel.json >&2; exit 1; }
-  python3 -c 'import json; print(json.load(open("/tmp/cnb-rel.json"))["id"])'
+  [ "$code" = "200" ] || { echo "CNB release lookup failed: HTTP ${code}" >&2; cat "$WORK/cnb-rel.json" >&2; exit 1; }
+  python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["id"])' "$WORK/cnb-rel.json"
 }
 
 upload_asset() {

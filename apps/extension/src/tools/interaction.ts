@@ -2113,7 +2113,7 @@ export function resolveKeyDescriptor(key: string, shift = false): KeyDescriptor 
   return null;
 }
 
-function sleep(ms: number, signal: AbortSignal | undefined): Promise<void> {
+export function sleep(ms: number, signal: AbortSignal | undefined): Promise<void> {
   return new Promise((resolve) => {
     let settled = false;
     let onAbort: (() => void) | null = null;

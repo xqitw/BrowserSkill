@@ -25,7 +25,7 @@ For an existing installation, check `bsk --version` and follow the
 **macOS / Linux:**
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Tencent/BrowserSkill/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/xqitw/BrowserSkill/main/install.sh | sh
 export PATH="${BSK_INSTALL_DIR:-$HOME/.local/bin}:$PATH"
 bsk --version
 ```
@@ -33,7 +33,7 @@ bsk --version
 **Windows (PowerShell):**
 
 ```powershell
-irm https://raw.githubusercontent.com/Tencent/BrowserSkill/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/xqitw/BrowserSkill/main/install.ps1 | iex
 bsk --version
 ```
 
@@ -45,7 +45,7 @@ may retain its old PATH even after a new terminal picks up the installation.
 ## 2. Install for the intended agent harness
 
 - **DeepSeek Harness (`dsh`):** install the [DSH plugin](README.md#deepseek-harness-plugin)
-  into the user's profile (`dsh plugin --profile web add @wxg-prc-cpg/browser-skill-dsh-plugin`,
+  into the user's profile (`bsk install-skill --harness dsh --json`,
   replacing `web` with their profile name), or install the skill directly via
   `bsk install-skill --harness dsh --json`. The plugin already bundles `browser-skill`
   and heals `~/.local/bin` on `PATH`, so skip `bsk install-skill` when the plugin is added.
@@ -111,10 +111,10 @@ go to Step 4.
 If the intended browser is already connected, continue to Step 5.
 
 If the extension is not installed, give the user the page matching their browser —
-[Chrome Web Store](https://chromewebstore.google.com/detail/hhcmgoofomhgciiibhipgmgkgnoenaoi)
+[Chrome Web Store](https://chromewebstore.google.com/detail/gioaejdegoglfckapedmlckghpdjgbbe)
 for Chrome and other Chromium browsers,
-[Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/browserskill/emacgiaaaiojkkpkddmmdfhmokgmnikg)
-for Microsoft Edge, or [GitHub Releases](https://github.com/Tencent/BrowserSkill/releases) / [docs/firefox.md](docs/firefox.md)
+Edge Add-ons (BrowserSkill CE build under review)
+for Microsoft Edge, or [GitHub Releases](https://github.com/xqitw/BrowserSkill/releases) / [docs/firefox.md](docs/firefox.md)
 for Firefox 153+ — and ask them to install it on the computer with that browser.
 
 - **Local:** enable the connection and continue when connected. Pairing is optional;

@@ -153,6 +153,11 @@ default. Repeat `--find` for alternatives or adjust `--context-lines`.
 A hit includes the 1-based `first_match_line`. Narrow broad searches instead
 of repeating `--full`. Human searches stay within 8 KiB.
 
+VOM `incomplete` warnings carry a per-family `detail` (`excluded:<cause>` when
+a candidate region was deliberately excluded, e.g. canvas tiles fully inside
+the clip box with uncertain containing blocks). Quote that `detail` back when
+reporting observation gaps — it names the exact rejection reason.
+
 Human `open` and `sync` limit the entire receipt to 12 KiB. When an expanded
 page exceeds 8 KiB, even `--full`, `--no-compact` and `--max-tokens 0` show a
 sampled line index. Human `observe` and `snapshot` share the same expansion limit.

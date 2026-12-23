@@ -61,7 +61,7 @@ https://github.com/user-attachments/assets/959cb520-80ba-4b9e-b6d8-d94523b03693
   </tr>
 </table>
 
-Qoder、Qoder CN 与 DeepSeek Harness 同样作为 skill 安装目标支持（`bsk install-skill --harness qoder`、`--harness qoder-cn` 和 `--harness dsh`）；**[DeepSeek Harness](#deepseek-harness-插件)** 同时提供轻量插件（`@wxg-prc-cpg/browser-skill-dsh-plugin`），自带 skill 注册与按需 `bsk` 安装引导。
+Qoder、Qoder CN 与 DeepSeek Harness 同样作为 skill 安装目标支持（`bsk install-skill --harness qoder`、`--harness qoder-cn` 和 `--harness dsh`）；**[DeepSeek Harness](#deepseek-harness-插件)** 同时提供轻量插件（`@xqitw/browser-skill-dsh-plugin`），自带 skill 注册与按需 `bsk` 安装引导。
 
 这些 Agent，以及其他能调用 Shell 的 Agent，都可以通过同一套 **`bsk` CLI** 使用；支持 MCP 的客户端也可通过 **`bsk mcp`** 接入（[MCP 配置](docs/mcp.md)）。Agent 和模型由你选择，BrowserSkill 负责连接浏览器。
 
@@ -95,12 +95,12 @@ Qoder、Qoder CN 与 DeepSeek Harness 同样作为 skill 安装目标支持（`b
 把下面这句话发给 Agent：
 
 ```text
-按照 https://raw.githubusercontent.com/Tencent/BrowserSkill/main/AGENT_INSTALL.md 的说明，在本机安装并配置 browser-skill。
+按照 https://raw.githubusercontent.com/xqitw/BrowserSkill/main/AGENT_INSTALL.md 的说明，在本机安装并配置 browser-skill。
 ```
 
 安装指南会引导 Agent 安装 CLI、安装对应的 skill、检查连接，并完成第一次浏览器任务。你仍需在想使用的浏览器中安装扩展：
 
-**[安装 Chrome 扩展](https://chromewebstore.google.com/detail/hhcmgoofomhgciiibhipgmgkgnoenaoi)** · **[安装 Edge 扩展](https://microsoftedge.microsoft.com/addons/detail/browserskill/emacgiaaaiojkkpkddmmdfhmokgmnikg)** · **[Firefox 指南与构建](docs/firefox.md)**
+**[安装 Chrome 扩展](https://chromewebstore.google.com/detail/gioaejdegoglfckapedmlckghpdjgbbe)**（Edge 版审核中） · **[Firefox 指南与构建](docs/firefox.md)**
 
 <details>
 <summary><b>手动安装步骤</b></summary>
@@ -110,14 +110,14 @@ Qoder、Qoder CN 与 DeepSeek Harness 同样作为 skill 安装目标支持（`b
 macOS / Linux：
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/Tencent/BrowserSkill/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/xqitw/BrowserSkill/main/install.sh | sh
 export PATH="${BSK_INSTALL_DIR:-$HOME/.local/bin}:$PATH"
 ```
 
 Windows PowerShell：
 
 ```powershell
-irm https://raw.githubusercontent.com/Tencent/BrowserSkill/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/xqitw/BrowserSkill/main/install.ps1 | iex
 ```
 
 默认安装到 `~/.local/bin`。在实际使用工具的终端或 Agent 环境中检查：
@@ -130,7 +130,7 @@ bsk --version
 
 #### 2. 连接扩展
 
-从 [Chrome Web Store](https://chromewebstore.google.com/detail/hhcmgoofomhgciiibhipgmgkgnoenaoi)、[Edge 加载项商店](https://microsoftedge.microsoft.com/addons/detail/browserskill/emacgiaaaiojkkpkddmmdfhmokgmnikg) 或 [GitHub Releases](https://github.com/Tencent/BrowserSkill/releases) 的 Firefox MV3 扩展包（详见[Firefox 指南](docs/firefox.md)）安装扩展，开启连接后即可使用。本机配对是可选的：未配对仍可正常使用，扩展会提示连接身份未经验证。如需配对，运行 `bsk daemon pair`，将链接粘贴到**连接设置 → 配对链接**并保存。重启和升级后无需重复配对；已配对后验证失败不会自动跳过验证。详见[本机配对指南](docs/local-pairing.zh-CN.md)。
+从 [Chrome Web Store](https://chromewebstore.google.com/detail/gioaejdegoglfckapedmlckghpdjgbbe)或 [GitHub Releases](https://github.com/xqitw/BrowserSkill/releases) 的 Firefox MV3 扩展包（详见[Firefox 指南](docs/firefox.md)）安装扩展，开启连接后即可使用。本机配对是可选的：未配对仍可正常使用，扩展会提示连接身份未经验证。如需配对，运行 `bsk daemon pair`，将链接粘贴到**连接设置 → 配对链接**并保存。重启和升级后无需重复配对；已配对后验证失败不会自动跳过验证。详见[本机配对指南](docs/local-pairing.zh-CN.md)。
 
 #### 3. 给 Agent 安装 skill
 
@@ -213,16 +213,16 @@ bsk session stop SESSION_ID
 
 ## DeepSeek Harness 插件
 
-轻量版 [DSH 插件](packages/dsh-plugin-browserskill/README.md)（`@wxg-prc-cpg/browser-skill-dsh-plugin`）为 DeepSeek Harness profile 内置主仓统一的 `browser-skill` CLI skill，自动将 `~/.local/bin`（或配置的 `bskPath`）补入宿主 `PATH`，并在本机尚未安装 `bsk` 时提供按需自动安装与浏览器扩展连接引导；底层与其他所有 Agent 共享同一套 `bsk` CLI、daemon（自动识别 `DSH_SESSION_ID` 隔离会话）与独立 Agent Window 运行时。
+轻量版 [DSH 插件](packages/dsh-plugin-browserskill/README.md)（`@xqitw/browser-skill-dsh-plugin`）为 DeepSeek Harness profile 内置本仓 `browser-skill` CLI skill，自动将 `~/.local/bin`（或配置的 `bskPath`）补入宿主 `PATH`，并在本机尚未安装 `bsk` 时提供按需自动安装与浏览器扩展连接引导；底层与其他所有 Agent 共享同一套 `bsk` CLI、daemon（自动识别 `DSH_SESSION_ID` 隔离会话）与独立 Agent Window 运行时。
 
 ```sh
-dsh plugin --profile web add @wxg-prc-cpg/browser-skill-dsh-plugin
+dsh plugin --profile web add @xqitw/browser-skill-dsh-plugin
 dsh --profile web
 ```
 
 将 `web` 替换为自己的 profile 名称。在对话中调用 `/browser-skill` 并描述任务即可——若本机未安装 `bsk`，Agent 会自动调用包内安装脚本并引导开启浏览器扩展，无需额外执行 `bsk install-skill`。
 
-[插件使用与配置](packages/dsh-plugin-browserskill/README.md) · [npm 包](https://www.npmjs.com/package/@wxg-prc-cpg/browser-skill-dsh-plugin)
+[插件使用与配置](packages/dsh-plugin-browserskill/README.md)
 
 ## 网站调试
 
@@ -322,7 +322,7 @@ bsk update --yes
 
 `bsk doctor` 会显示最近一次更新的结果；bsk home 下的 `update-state.json` 记录了它的阶段、结果和错误原因。同一个可执行文件的更新会依次进行，即使来自不同的 bsk home 也是如此，靠的是它旁边的 `.bsk.update.lock`（Windows 上为 `.bsk.exe.update.lock`），这个文件会一直保留。更新确认成功前，旧版本会以 `.bsk.old-*`（Windows 上为 `.bsk.exe.old-*`）的名字留在新版本旁边；仍在运行的旧版本会保留到对应进程退出，之后再启动 daemon 时会清理。Windows 上的自更新依赖重命名正在运行的可执行文件，NTFS 支持这一操作；文件系统不支持时，更新会失败，已安装的版本保持不变。bsk 支持 Windows 10 和 Windows Server 2016 及以上版本。
 
-扩展通过浏览器商店更新。如使用 DeepSeek Harness 插件，可在对应 profile 中单独更新（`dsh plugin --profile web update @wxg-prc-cpg/browser-skill-dsh-plugin --latest`）并重启该 profile。通过 `bsk --version`、`bsk status` 和 `bsk doctor` 检查版本与连接。使用新功能时，保持 CLI、正在运行的 daemon、扩展和可选 DSH 插件版本匹配。本 README 介绍当前仓库的能力，商店版本可能因审核而滞后；已发布内容以[更新日志](CHANGELOG.md)和 [Releases](https://github.com/Tencent/BrowserSkill/releases) 为准。
+扩展通过浏览器商店更新。如使用 DeepSeek Harness 插件，CLI 升级后重跑 `bsk install-skill --harness dsh --json` 即可。通过 `bsk --version`、`bsk status` 和 `bsk doctor` 检查版本与连接。使用新功能时，保持 CLI、正在运行的 daemon、扩展和可选 DSH 插件版本匹配。本 README 介绍当前仓库的能力，商店版本可能因审核而滞后；已发布内容以[更新日志](CHANGELOG.md)和 [Releases](https://github.com/xqitw/BrowserSkill/releases) 为准。
 
 受管理的 CLI skill 在文件未被修改时，会随 daemon 启动、`session start` 或 `doctor` 自动同步；本地修改和自定义 skill 会保留。开启新的 Agent 会话以加载更新后的指令，doctor 会提示暂停同步的安装。
 
@@ -376,7 +376,7 @@ CLI 产物位于 `target/release/`；将 `apps/extension/dist/chrome-mv3/` 作�
 | `packages/ui`、`packages/i18n`、`packages/vom` | 共享 UI、多语言和页面观察 |
 | `evals/browser` | 本地测试页面与浏览器能力评测 |
 
-相关检查包括 `cargo test --workspace --locked`、`pnpm ext:test` 和 `pnpm lint`。可复现的浏览器用例见[评测指南](evals/browser/README.zh-CN.md)。欢迎通过 [GitHub Issues](https://github.com/Tencent/BrowserSkill/issues) 报告问题，或提交聚焦的 PR；附上浏览器证据前，请移除敏感数据。
+相关检查包括 `cargo test --workspace --locked`、`pnpm ext:test` 和 `pnpm lint`。可复现的浏览器用例见[评测指南](evals/browser/README.zh-CN.md)。欢迎通过 [GitHub Issues](https://github.com/xqitw/BrowserSkill/issues) 报告问题，或提交聚焦的 PR；附上浏览器证据前，请移除敏感数据。
 
 对浏览器交互、页面观察、控制策略或 CLI／扩展通信等较大改动，推荐在提交 PR 前使用[可选的 Agent 端到端自测 Skill](evals/browser/README.zh-CN.md#可选的-agent-pr-前自测)，通过 Bsk 测试当前分支并记录真实链路证据。这不是提交或合并 PR 的强制要求，也不替代上述检查。
 
@@ -465,8 +465,8 @@ CLI 产物位于 `target/release/`；将 `apps/extension/dist/chrome-mv3/` 作�
 <!-- CONTRIBUTORS:END -->
 
 <p align="center">
-  <a href="https://github.com/Tencent/BrowserSkill/graphs/contributors">查看 GitHub 贡献记录</a> ·
-  <a href="https://github.com/Tencent/BrowserSkill/issues">提交问题与建议</a>
+  <a href="https://github.com/xqitw/BrowserSkill/graphs/contributors">查看 GitHub 贡献记录</a> ·
+  <a href="https://github.com/xqitw/BrowserSkill/issues">提交问题与建议</a>
 </p>
 
 ## 许可证

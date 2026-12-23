@@ -29,6 +29,10 @@ if (!CNB_TOKEN) {
   console.error("CNB_TOKEN is required");
   process.exit(1);
 }
+if (!GH_TOKEN) {
+  console.error("GH_TOKEN is required (anonymous 60/h shared quota breaks the mirror)");
+  process.exit(1);
+}
 
 function sh(cmd, opts = {}) {
   return execSync(cmd, { stdio: "pipe", ...opts })
@@ -79,11 +83,17 @@ async function download(url) {
 async function gitMirrorDirect() {
   const work = mkdtempSync(join(tmpdir(), "ghmirror-"));
   const ghGit = join(work, "gh.git");
-  execSync(`git clone --bare "${GH_REPO_URL}" "${ghGit}"`, { stdio: "pipe" });
-  execSync(
-    `git -C "${ghGit}" push --force "${CNB_PUSH_URL}" "refs/heads/main:refs/heads/main" "+refs/tags/*:refs/tags/*"`,
-    { stdio: "pipe" },
-  );
+  try {
+    execSync(`git clone --bare "${GH_REPO_URL}" "${ghGit}"`, { stdio: "pipe" });
+    execSync(
+      `git -C "${ghGit}" push --force "${CNB_PUSH_URL}" "refs/heads/main:refs/heads/main" "+refs/tags/*:refs/tags/*"`,
+      { stdio: "pipe" },
+    );
+  } catch (error) {
+    // execSync 失败时 stderr 含带 CNB_TOKEN 的远端 URL——脱敏后再抛，避免令牌进流水线日志。
+    const message = String(error?.message ?? error).replaceAll(CNB_PUSH_URL, "https://itxq:***@cnb.cool/...");
+    throw new Error(message);
+  }
   console.log("CNB main/tags force pushed (aligned with GH)");
 }
 
@@ -109,7 +119,10 @@ async function syncRelease(rel) {
   const existing = new Map((cnbRel.assets || []).map((a) => [a.name, a]));
   for (const asset of rel.assets) {
     const have = existing.get(asset.name);
-    if (have && have.size === asset.size) {
+    // version.json is fixed-size across versions (only released_at/sha256s
+    // change inside), so size equality proves nothing — always re-upload it.
+    const unchanged = have && have.size === asset.size && asset.name !== "version.json";
+    if (unchanged) {
       console.log(`  asset ok: ${asset.name}`);
       continue;
     }
@@ -143,7 +156,13 @@ async function syncRelease(rel) {
   }
 }
 
-const releases = (await gh("/releases?per_page=30")).filter((r) => !r.draft);
+// 分页拉全 releases（per_page 上限之外的旧版本也要镜像）
+const releases = [];
+for (let page = 1; ; page++) {
+  const batch = await gh(`/releases?per_page=100&page=${page}`);
+  if (!Array.isArray(batch) || batch.length === 0) break;
+  releases.push(...batch.filter((r) => !r.draft));
+}
 await gitMirrorDirect();
 for (const rel of releases) {
   await syncRelease(rel);

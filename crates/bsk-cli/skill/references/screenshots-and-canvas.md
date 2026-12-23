@@ -52,7 +52,14 @@ screenshot of that ref, even when DOM refs are stable. With
 `capture_unavailable`, the image is view-only: observe and screenshot again before
 clicking. Counts 1/2, buttons and modifiers work; canvas **drag** also accepts the
 same `--capture --image-x/--image-y` anchoring (press-move-release with a `--dx/--dy`
-delta). Canvas fill, IME, hover
-and HTML extraction do not. Repainting is allowed; changed identity/geometry/hit
-targets are rejected. Verify the result, using DOM refs for revealed controls;
-inspect `effect_state=unknown` before retrying with a new capture.
+delta):
+
+```sh
+bsk drag @e3 --capture <capture-id> --image-x <x> --image-y <y> --dx 200 --dy 0 \
+  --session <id> --context <context-id> --observation <sync-observation-id>
+```
+
+Constraints: the source must be a visual ref (selectors are rejected on this path),
+only press-move-release is supported (`--to`/`--from-offset-x/y` are rejected), and
+the `--context`/`--observation` pair must come from the sync whose observation the
+screenshot was taken against. Canvas fill, IME, hover

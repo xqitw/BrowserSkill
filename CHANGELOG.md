@@ -14,6 +14,7 @@ fork carries beyond the upstream baseline; the upstream sections above are
 unchanged.
 
 ### Added
+- Skill documents now cover the fork's action-surface additions: `SKILL.md` lists canvas `--capture` anchoring and native `raw-mouse` alongside `bsk drag`; interaction-details describes the capture anchoring path and the `bsk raw-mouse` gesture syntax (`pressed`/`moved`/`released` via `--actions-json`/`--actions-file`); step-and-cache documents the per-family `detail` reasons on VOM `incomplete` warnings.
 
 - Added `bsk step --action raw-mouse` (protocol `RawMouseParams`, MCP `bsk_interact` entry): ordered native `Input.dispatchMouseEvent` gestures (pressed/moved/released, up to 64 steps) over viewport coordinates, wired through `depends_on`/`trusted` channels — an escape hatch for canvases and controls DOM events cannot reach, with input-fidelity reporting.
 - Added `bsk drag --capture <ref> --image-x N --image-y N`: anchor the drag source at a point captured from the visual-ref screenshot of the source instead of its element action point, for canvas-style targets where the element origin is not the grab point.

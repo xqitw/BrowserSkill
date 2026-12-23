@@ -13,8 +13,9 @@ use super::*;
 // 恒定 URL 自动跟随最新正式 release，供给链零新增（version.json 即 Release 附件）
 pub const DEFAULT_MANIFEST_URL: &str =
     "https://cnb.cool/xqitw/BrowserSkill/-/releases/latest/download/version.json";
-const DOMESTIC_DOWNLOAD_BASE: &str =
-    "https://cnb.cool/xqitw/BrowserSkill/-/releases/latest/download";
+// 资产走 tag 固定端点（发版窗口内 latest 可能易主，latest 版本配旧 sha256 会静默错配）；
+// 清单仍走 latest/download 恒定端点。
+const DOMESTIC_RELEASE_BASE: &str = "https://cnb.cool/xqitw/BrowserSkill/-/releases/download";
 const GITHUB_MANIFEST_URL: &str =
     "https://github.com/xqitw/BrowserSkill/releases/latest/download/version.json";
 const GITHUB_RELEASE_BASE: &str = "https://github.com/xqitw/BrowserSkill/releases/download";
@@ -35,7 +36,7 @@ mod tests;
 
 struct Sources<'a> {
     domestic_manifest: &'a str,
-    domestic_base: &'a str,
+    domestic_release_base: &'a str,
     github_manifest: &'a str,
 }
 
@@ -43,7 +44,7 @@ pub(super) fn fetch_update_manifest() -> Result<UpdateManifest> {
     let client = update_http_client(FETCH_TIMEOUT)?;
     Sources {
         domestic_manifest: DEFAULT_MANIFEST_URL,
-        domestic_base: DOMESTIC_DOWNLOAD_BASE,
+        domestic_release_base: DOMESTIC_RELEASE_BASE,
         github_manifest: GITHUB_MANIFEST_URL,
     }
     .fetch_manifest(
@@ -84,12 +85,15 @@ impl Sources<'_> {
                 // latest-version bytes with another release's hash.
                 for asset in manifest.assets.values_mut() {
                     // The CNB mirror carries the same-named assets as the GitHub
-                    // release; rewrite each URL to the domestic latest/download
-                    // endpoint (same basename — the manifest and its assets
-                    // always belong to the same release the URL was rendered
-                    // for, so the pinned checksum stays valid).
+                    // release; rewrite each URL to the domestic tag-pinned
+                    // endpoint (manifest.tag pins the exact release, so the
+                    // pinned checksum always matches the asset bytes even if
+                    // /releases/latest changes hands mid-upgrade).
                     let filename = asset.url.rsplit('/').next().unwrap_or("").to_owned();
-                    asset.url = format!("{}/{}", self.domestic_base, filename);
+                    asset.url = format!(
+                        "{}/{}/{}",
+                        self.domestic_release_base, manifest.tag, filename
+                    );
                     // Pin the fallback to this manifest's release on GitHub;
                     // never combine latest-version bytes with its hash.
                     asset.fallback_url = Some(format!(
