@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Sync GitHub releases to the CNB mirror (cnb.cool/xqitw/BrowserSkill):
-# mirror release assets + push the CNB update manifest to the orphan
-# `update-manifest` branch (stable raw URL consumed by `bsk update`).
+# mirror release assets. The domestic `bsk update` source consumes CNB's
+# `/-/releases/latest/download/version.json` endpoint directly (release
+# attachment, no orphan branch — that scheme is retired).
 #
 # Usage:
 #   scripts/sync-cnb.sh <tag> [<tag>...]   mirror the given release tags
@@ -55,20 +56,6 @@ PY
   curl -sS --fail "${AUTH[@]}" -X POST "${CNB_API}/${release_id}/asset-upload-confirmation/${token}/${asset_path}?ttl=0" -o /dev/null
 }
 
-push_manifest_branch() {
-  local tag="$1" manifest="$2"
-  local orphan="$WORK/orphan"
-  mkdir -p "$orphan"
-  git -C "$orphan" init -q -b update-manifest
-  cp "$manifest" "$orphan/version.json"
-  git -C "$orphan" add version.json
-  git -C "$orphan" -c user.name=itxq -c user.email=itxq@xqitw.cn \
-    commit -qm "sync update manifest (${tag})"
-  git -C "$orphan" remote add cnb "$CNB_PUSH_URL"
-  git -C "$orphan" push -q cnb HEAD:refs/heads/update-manifest --force
-  echo "update-manifest branch synced (manifest from ${tag})"
-}
-
 sync_release() {
   # Sync every tag passed in — callers may hand a whole list (`--all`) and a
   # single-tag slice would silently drop the rest.
@@ -80,21 +67,15 @@ sync_release() {
 
     local release_id
     release_id="$(cnb_release_id "$tag")"
-    local manifest=""
+    # The version.json attachment itself is the domestic update source:
+    # `bsk update` resolves cnb.cool/.../-/releases/latest/download/version.json.
     for file in "$dir"/*; do
       local name size
       name="$(basename "$file")"
       size="$(wc -c < "$file" | tr -d ' ')"
       echo "-- asset ${name} (${size} bytes)"
       upload_asset "$release_id" "$file" "$name" "$size"
-      [ "$name" = "version.json" ] && manifest="$file"
     done
-
-    # CLI release carries the update manifest; push it to the orphan branch so
-    # `bsk update` resolves https://cnb.cool/.../raw/update-manifest/version.json
-    if [ -n "$manifest" ]; then
-      push_manifest_branch "$tag" "$manifest"
-    fi
     echo "=== ${tag} synced ==="
   done
 }
