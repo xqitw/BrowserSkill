@@ -1,6 +1,6 @@
 # BrowserSkill for DeepSeek Harness
 
-[![npm version](https://img.shields.io/npm/v/@wxg-prc-cpg/browser-skill-dsh-plugin)](https://www.npmjs.com/package/@wxg-prc-cpg/browser-skill-dsh-plugin)
+[![npm version](https://img.shields.io/npm/v/@xqitw/browser-skill-dsh-plugin)](https://www.npmjs.com/package/@xqitw/browser-skill-dsh-plugin)
 
 Lightweight [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`dsh`) plugin for [BrowserSkill](https://github.com/Tencent/BrowserSkill).
 
@@ -11,7 +11,7 @@ It packages the canonical `browser-skill` agent skill, automatically heals `PATH
 Add the plugin to your DeepSeek Harness profile (or install it from the DSH Web UI plugin panel), then start DSH:
 
 ```sh
-dsh plugin --profile web add @wxg-prc-cpg/browser-skill-dsh-plugin
+dsh plugin --profile web add @xqitw/browser-skill-dsh-plugin
 dsh --profile web
 ```
 
@@ -34,7 +34,7 @@ If `bsk` is **not** installed on your computer yet, simply invoke `/browser-skil
 You can also run the bundled CLI installer manually at any time:
 
 ```sh
-npx --package @wxg-prc-cpg/browser-skill-dsh-plugin bsk-dsh-install
+npx --package @xqitw/browser-skill-dsh-plugin bsk-dsh-install
 ```
 
 ## Windows GUI hosts and the daemon
@@ -76,7 +76,7 @@ The plugin exposes two optional settings in `cordis.patch.yml` and the DSH Web U
 Update the plugin in your DSH profile, then restart that profile:
 
 ```sh
-dsh plugin --profile web update @wxg-prc-cpg/browser-skill-dsh-plugin --latest
+dsh plugin --profile web update @xqitw/browser-skill-dsh-plugin --latest
 ```
 
-When the installed `bsk` CLI is older than the updated plugin, the plugin logs a warning on startup, surfaces an upgrade step at the top of the `/browser-skill` skill, and its bundled installer (`npx --package @wxg-prc-cpg/browser-skill-dsh-plugin bsk-dsh-install` or `bsk update -y`) upgrades the CLI in place (falling back to the bundled platform installer if needed). On Windows with `manageDaemon` enabled, restart DSH after upgrading `bsk` so the foreground daemon restarts on the new binary.
+When the installed `bsk` CLI is older than the updated plugin, the plugin logs a warning on startup, surfaces an upgrade step at the top of the `/browser-skill` skill, and its bundled installer (`npx --package @xqitw/browser-skill-dsh-plugin bsk-dsh-install` or `bsk update -y`) upgrades the CLI in place (falling back to the bundled platform installer if needed). On Windows with `manageDaemon` enabled, restart DSH after upgrading `bsk` so the foreground daemon restarts on the new binary.

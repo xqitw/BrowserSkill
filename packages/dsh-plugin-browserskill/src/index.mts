@@ -1,5 +1,5 @@
 /**
- * Lightweight DeepSeek Harness plugin for BrowserSkill (`@wxg-prc-cpg/browser-skill-dsh-plugin`).
+ * Lightweight DeepSeek Harness plugin for BrowserSkill (`@xqitw/browser-skill-dsh-plugin`).
  *
  * Registers the canonical BrowserSkill CLI skill (`crates/bsk-cli/skill`),
  * heals `PATH` for default/configured `bsk` installations, and guides on-demand
@@ -26,7 +26,7 @@ import {
   inspectBskInstallation,
 } from "./version.mjs";
 
-export const name = "@wxg-prc-cpg/browser-skill-dsh-plugin";
+export const name = "@xqitw/browser-skill-dsh-plugin";
 
 export interface PluginConfig {
   bskPath?: string;

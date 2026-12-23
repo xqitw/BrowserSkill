@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Cross-platform on-demand installer and updater for the `bsk` CLI bundled
- * inside `@wxg-prc-cpg/browser-skill-dsh-plugin`.
+ * inside `@xqitw/browser-skill-dsh-plugin`.
  *
  * Usage:
  *   node bin/install-bsk.mjs                     # install if missing, upgrade if older than plugin version

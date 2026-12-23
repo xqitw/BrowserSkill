@@ -67,7 +67,7 @@ function pathWithoutBsk(basePath: string): string {
     .join(delimiter);
 }
 
-describe("@wxg-prc-cpg/browser-skill-dsh-plugin end-to-end integration", () => {
+describe("@xqitw/browser-skill-dsh-plugin end-to-end integration", () => {
   const pathKey = findPathKey(process.env);
   const savedEnv = {
     HOME: process.env.HOME,
@@ -106,7 +106,7 @@ describe("@wxg-prc-cpg/browser-skill-dsh-plugin end-to-end integration", () => {
     };
     const patch = readFileSync(join(pkgRoot, manifest.dsh.bundle.patch), "utf8");
 
-    expect(BrowserSkillPlugin.name).toBe("@wxg-prc-cpg/browser-skill-dsh-plugin");
+    expect(BrowserSkillPlugin.name).toBe("@xqitw/browser-skill-dsh-plugin");
     expect(manifest.name).toBe(BrowserSkillPlugin.name);
     expect(patch).toContain(`name: "${BrowserSkillPlugin.name}"`);
 
@@ -428,7 +428,7 @@ describe("@wxg-prc-cpg/browser-skill-dsh-plugin end-to-end integration", () => {
       );
       writeFileSync(
         join(isolatedPkg, "package.json"),
-        JSON.stringify({ name: "@wxg-prc-cpg/browser-skill-dsh-plugin", version: pkgVersion }),
+        JSON.stringify({ name: "@xqitw/browser-skill-dsh-plugin", version: pkgVersion }),
       );
       writeFileSync(join(isolatedPkg, "AGENT_INSTALL.md"), "# Guide\n");
 
