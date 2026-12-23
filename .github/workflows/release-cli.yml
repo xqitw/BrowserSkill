@@ -91,6 +91,20 @@ jobs:
         with:
           targets: ${{ matrix.target }}
 
+      # Fork: free macOS runners reclaim jobs at the ~15min line; a warm target
+      # cache keeps darwin rebuilds well under it (cold first runs may still be
+      # reclaimed — rerun once, the cache written by attempt 1 makes it fast).
+      - name: Cache cargo build (macOS)
+        if: runner.os == 'macOS'
+        uses: actions/cache@v4
+        with:
+          path: |
+            target
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: macos-${{ matrix.target }}-release-${{ hashFiles('Cargo.lock') }}
+          restore-keys: macos-${{ matrix.target }}-release-
+
       - name: Install musl tools (Linux)
         if: runner.os == 'Linux'
         shell: bash
