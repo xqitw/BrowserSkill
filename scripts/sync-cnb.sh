@@ -30,7 +30,7 @@ cnb_release_id() {
     echo "CNB release ${tag} missing, creating"
     curl -sS -o /tmp/cnb-rel.json "${AUTH[@]}" -X POST "${CNB_API}" \
       -H 'Content-Type: application/json' \
-      -d "{\"tag_name\":\"${tag}\",\"name\":\"${tag}\",\"body\":\"Mirrored from GitHub release ${tag}.\"}"
+      -d "{\"tag_name\":\"${tag}\",\"name\":\"${tag}\",\"prerelease\":false,\"body\":\"Mirrored from GitHub release ${tag}.\"}"
     code="$(curl -sS -o /tmp/cnb-rel.json -w '%{http_code}' "${AUTH[@]}" "${CNB_API}/tags/${tag}")"
   fi
   [ "$code" = "200" ] || { echo "CNB release lookup failed: HTTP ${code}" >&2; cat /tmp/cnb-rel.json >&2; exit 1; }
