@@ -88,6 +88,9 @@ jobs:
       - name: Check Cargo skill package contents
         run: node scripts/check-crate-skill.mjs
 
+      - name: Guard install chain against upstream references
+        run: node scripts/check-fork-refs.mjs
+
       - name: Run clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
