@@ -3101,8 +3101,9 @@ struct PlanArgs {
     /// 1-20 steps in order. A step is an action with bsk_interact's params fields beside it:
     /// {"action":"fill","ref":"@e3","value":"text"}, {"action":"select","ref":"@e4","values":["a"]},
     /// {"action":"click","ref":"@e5","expect":[...]}. Actions: click, fill, select, press, hover,
-    /// scroll_to, wheel, drag, and wait_for_element (ref or selector, state, timeout_ms) for a
-    /// condition later steps need. Only the first step may be untargeted.
+    /// scroll_to, wheel, drag, raw_mouse (untargeted, first step only), and wait_for_element
+    /// (ref or selector, state, timeout_ms) for a condition later steps need. Only the first
+    /// step may be untargeted.
     steps: Vec<Map<String, Value>>,
     /// context_id from the latest sync.
     context: Option<String>,

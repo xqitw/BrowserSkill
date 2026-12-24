@@ -6,13 +6,13 @@ If `bsk` is not found, check `PATH` and existing installations before installing
 The official installers default to `~/.local/bin` (`bsk.exe` on Windows); check
 `BSK_INSTALL_DIR` for a custom location. Reuse an existing installation by fixing
 `PATH` or using the executable's absolute path. If the CLI is missing, follow the
-[installation guide](https://github.com/Tencent/BrowserSkill/blob/main/AGENT_INSTALL.md)
+[installation guide](https://github.com/xqitw/BrowserSkill/blob/main/AGENT_INSTALL.md)
 on the Agent's machine. After installation or a path fix, verify the executable
 with `bsk --version` (or its absolute path with `--version`).
 
 ## Remote connection
 
-For remote setup or pairing, follow the [remote guide](https://github.com/Tencent/BrowserSkill/blob/main/docs/remote-extension-connection.md).
+For remote setup or pairing, follow the [remote guide](https://github.com/xqitw/BrowserSkill/blob/main/docs/remote-extension-connection.md).
 
 ## Local daemon startup
 
@@ -83,7 +83,7 @@ If no background facility is available, or the tool rejects/degrades it, do not
 claim a task was started. If independent startup has not already failed and
 there is no evidence of child cleanup, try ordinary `bsk daemon start` once,
 then verify from a separate call with `BSK_AUTO_START=0`. Otherwise, use the
-[sandbox guide](https://github.com/Tencent/BrowserSkill/blob/main/docs/sandboxed-agents.md)
+[sandbox guide](https://github.com/xqitw/BrowserSkill/blob/main/docs/sandboxed-agents.md)
 for an independent-terminal fallback. Ask the user to launch it only after
 establishing that this host cannot provide a working persistent launch path;
 give the command for their actual shell, CLI path and daemon directory.
@@ -138,7 +138,7 @@ If the intended extension is still disconnected after the applicable setup above
 run `bsk doctor` on the Agent's machine using the same daemon environment and
 follow its failure hints. A disconnected extension does not prove it is missing.
 If installation or browser-side connection steps are needed, direct the user to
-the [extension setup guide](https://github.com/Tencent/BrowserSkill/blob/main/AGENT_INSTALL.md#4-connect-the-browser-extension).
+the [extension setup guide](https://github.com/xqitw/BrowserSkill/blob/main/AGENT_INSTALL.md#4-connect-the-browser-extension).
 After setup or repair, rerun `bsk doctor` with the same environment and address
 any remaining `fail` checks before starting a session.
 

@@ -57,7 +57,7 @@ export const chromeAgentWindowApi: AgentWindowApi = {
   async create(url: string, opts: AgentWindowCreateOptions = {}): Promise<AgentWindowCreation> {
     if (opts.incognito && !(await chrome.extension.isAllowedIncognitoAccess())) {
       throw new Error(
-        "Incognito access is disabled. Open chrome://extensions → BrowserSkill → Details → Allow in incognito, then retry.",
+        "Incognito access is disabled. Open chrome://extensions → BrowserSkill CE → Details → Allow in incognito, then retry.",
       );
     }
     const focused = opts.focused ?? false;

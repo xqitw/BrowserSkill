@@ -14,7 +14,7 @@ body:
       label: Prerequisites
       description: Please verify before submitting.
       options:
-        - label: I have searched existing [open and closed issues](https://github.com/Tencent/BrowserSkill/issues) to confirm this feature hasn't already been requested.
+        - label: I have searched existing [open and closed issues](https://github.com/xqitw/BrowserSkill/issues) to confirm this feature hasn't already been requested.
           required: true
         - label: I understand that feature requests should focus on the underlying user need or problem rather than only an implementation detail.
           required: true

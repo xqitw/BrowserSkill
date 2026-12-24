@@ -1,9 +1,10 @@
 name: Publish CLI
 
+# Fork: 上游的腾讯内部签名收尾链（Windows 签名轮询 + Mac 公证）不适用于 fork——
+# 无内部签名服务，release-assets.yml 直接用无签名产物挂 GH Release。原 workflow_run
+# 触发器已移除（fork.3 评审 P0-7：残留触发器令每次发版固定空跑约 70 分钟内部签名
+# 轮询）；文件保留作上游同步锚点，手动 dispatch 亦不在 fork 支持范围内。
 on:
-  workflow_run:
-    workflows: [Release CLI]
-    types: [completed]
   workflow_dispatch:
     inputs:
       run_id:

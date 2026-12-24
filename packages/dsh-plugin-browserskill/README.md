@@ -2,7 +2,7 @@
 
 [![npm version](https://img.shields.io/npm/v/@xqitw/browser-skill-dsh-plugin)](https://www.npmjs.com/package/@xqitw/browser-skill-dsh-plugin)
 
-Lightweight [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`dsh`) plugin for [BrowserSkill](https://github.com/Tencent/BrowserSkill).
+Lightweight [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`dsh`) plugin for [BrowserSkill](https://github.com/xqitw/BrowserSkill).
 
 It packages the canonical `browser-skill` agent skill, automatically heals `PATH` for `~/.local/bin` (and any configured `bskPath`), and bundles an on-demand `bsk` CLI + browser extension setup flow — running on the exact same `bsk` CLI, daemon (`DSH_SESSION_ID` session isolation), and Agent Window runtime as Claude Code, Codex, Cursor, and OpenClaw.
 
@@ -53,7 +53,7 @@ bsk daemon start --foreground
 
 The host must launch it **without allocating a visible console window** — for example Node's `child_process.spawn` with `windowsHide: true`. Do not substitute `Start-Process`, `cmd /c start`, WMI process creation, or a Scheduled Task: those allocate a visible console, and closing that console kills the daemon together with every active browser session.
 
-Verify the daemon from a separate call, then use `BSK_AUTO_START=0` for later `bsk` commands so they reuse it instead of trying to start their own. The full contract — shared `BSK_HOME`, `BSK_AUTO_START=0`, and the independent-terminal fallback when the host cannot keep a task alive — is in [Running in a sandboxed agent](https://github.com/Tencent/BrowserSkill/blob/main/docs/sandboxed-agents.md).
+Verify the daemon from a separate call, then use `BSK_AUTO_START=0` for later `bsk` commands so they reuse it instead of trying to start their own. The full contract — shared `BSK_HOME`, `BSK_AUTO_START=0`, and the independent-terminal fallback when the host cannot keep a task alive — is in [Running in a sandboxed agent](https://github.com/xqitw/BrowserSkill/blob/main/docs/sandboxed-agents.md).
 
 ## Configuration
 
@@ -69,7 +69,7 @@ The plugin exposes two optional settings in `cordis.patch.yml` and the DSH Web U
 - **Unified CLI runtime:** Uses DSH's shell execution tool to run `bsk` commands (`bsk open`, `bsk click`, `bsk fill`, `bsk sync`, `bsk close`) with full support for shared control, full-page screenshots, structured extraction, file upload/download, task video recording, recipes, and website debugging.
 - **Automatic session scoping:** The `bsk` daemon recognizes `DSH_SESSION_ID` automatically so concurrent conversations and subagents keep isolated browser scopes without manual `--session` flags.
 - **Windows host-managed daemon:** With `manageDaemon` enabled the plugin *is* the persistent host task described above — it reuses a daemon that already answers, or owns `bsk daemon start --foreground` itself (hidden console, inherited `BSK_HOME`) and stops only that child when the plugin is disposed. A host-managed daemon does not self-update; restart DSH after `bsk update`.
-- **MCP alternative:** For restricted profiles without shell execution, connect `bsk mcp` through `@deepseek-ai/dsh-mcp-client` instead (see [MCP setup](https://github.com/Tencent/BrowserSkill/blob/main/docs/mcp.md)).
+- **MCP alternative:** For restricted profiles without shell execution, connect `bsk mcp` through `@deepseek-ai/dsh-mcp-client` instead (see [MCP setup](https://github.com/xqitw/BrowserSkill/blob/main/docs/mcp.md)).
 
 ## Updating
 

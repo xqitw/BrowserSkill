@@ -588,7 +588,8 @@ export async function attachExtensionWorker(send) {
       },
       sessionId,
     );
-    if (result.result?.value === "BrowserSkill") return sessionId;
+    // Fork: 扩展品牌为 BrowserSkill CE（wxt.config.ts），前缀匹配同时兼容上游。
+    if (result.result?.value?.startsWith("BrowserSkill")) return sessionId;
     await send("Target.detachFromTarget", { sessionId });
   }
   throw new Error("Test extension worker unavailable");

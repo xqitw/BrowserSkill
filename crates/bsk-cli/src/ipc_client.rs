@@ -929,7 +929,7 @@ mod platform {
                                 "connect IPC named pipe {name}: access denied. The current account \
                                  or access token lacks permission to open the daemon's pipe. This \
                                  can happen when a sandbox uses a different account or a restricted \
-                                 token. See https://github.com/Tencent/BrowserSkill/blob/main/docs/\
+                                 token. See https://github.com/xqitw/BrowserSkill/blob/main/docs/\
                                  sandboxed-agents.md#windows-sandbox-users-access-denied-on-the-pipe"
                             )));
                         }
