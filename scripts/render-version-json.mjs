@@ -38,6 +38,9 @@ const { values } = parseArgs({
     // 缺失平台不出现在 assets（bsk update 对无条目平台报不可用），补挂后重渲
     // 覆盖为完整清单。默认仍严格全平台强校验。
     "allow-missing": { type: "boolean", default: false },
+    // 首渲中间态标记（与 --allow-missing 搭配）：partial:true 让清单消费方
+    // 可识别「补挂未完成」；SOP 重渲后不带该开关，标记自然消失。
+    partial: { type: "boolean", default: false },
   },
 });
 
@@ -102,6 +105,7 @@ const manifest = {
   name: "bsk",
   version,
   tag,
+  ...(values.partial ? { partial: true } : {}),
   released_at: new Date().toISOString(),
   release_url: `${serverUrl}/${repo}/releases/tag/${tag}`,
   install_sh: `https://raw.githubusercontent.com/${repo}/${branch}/install.sh`,

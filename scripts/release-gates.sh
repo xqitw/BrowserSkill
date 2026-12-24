@@ -42,14 +42,37 @@ fi
 rm -f "$ERRFILE"
 
 # npm 版本不可变：已存在即拒（fork.3 的两次 npm publish 失败正是版本撞车）。
-if [ -n "$NPM_SPEC" ] && npm view "$NPM_SPEC" version >/dev/null 2>&1; then
-  echo "::error::${NPM_SPEC} is already published on npm — npm versions are immutable; cut a new version instead" >&2
-  exit 1
+# 仅 E404 视为「未发布」放行：npm 自身失败（网络/凭据）判红，不 fail-open
+# （fork.4 达标复审非阻塞细节，与 R1 同模式）。
+if [ -n "$NPM_SPEC" ]; then
+  NPM_ERR="$(mktemp)"
+  set +e
+  npm view "$NPM_SPEC" version >/dev/null 2>"$NPM_ERR"
+  NPM_EXIT=$?
+  set -e
+  if [ $NPM_EXIT -eq 0 ]; then
+    rm -f "$NPM_ERR"
+    echo "::error::${NPM_SPEC} is already published on npm — npm versions are immutable; cut a new version instead" >&2
+    exit 1
+  fi
+  if grep -q "E404" "$NPM_ERR"; then
+    rm -f "$NPM_ERR"
+  else
+    cat "$NPM_ERR" >&2
+    rm -f "$NPM_ERR"
+    echo "::error::npm lookup for ${NPM_SPEC} failed (exit ${NPM_EXIT}) — failing closed instead of treating it as unpublished" >&2
+    exit 1
+  fi
 fi
 
 # 2) tag 指向绑定：tag 解引用必须等于传入 commit（annotated tag 解一层）。
-TAG_SHA="$(gh api "repos/${REPO}/git/ref/tags/${TAG}" --jq '.object.sha')"
-if [ "$(gh api "repos/${REPO}/git/tags/${TAG_SHA}" --jq '.object.type // "commit"')" = "tag" ]; then
+#    一次 ref 调用判型——对 commit 型请求 git/tags 端点必 404，徒增噪音。
+if ! REF_JSON="$(gh api "repos/${REPO}/git/ref/tags/${TAG}" 2>&1)"; then
+  echo "::error::tag ref lookup for ${TAG} failed: ${REF_JSON}" >&2
+  exit 1
+fi
+TAG_SHA="$(printf '%s' "$REF_JSON" | jq -r '.object.sha')"
+if [ "$(printf '%s' "$REF_JSON" | jq -r '.object.type')" = "tag" ]; then
   TAG_SHA="$(gh api "repos/${REPO}/git/tags/${TAG_SHA}" --jq '.object.sha')"
 fi
 if [ "$TAG_SHA" != "$SHA" ]; then
