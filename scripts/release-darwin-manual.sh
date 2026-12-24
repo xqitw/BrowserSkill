@@ -70,12 +70,14 @@ tar -czf "$DIST/bsk-v${VERSION}-x86_64-apple-darwin.tar.gz" -C "target/x86_64-ap
 
 echo "=== 2/4 payload architecture self-check ==="
 # 经文件中转（macOS BSD tar 对 `tar -O | file -` 的提前关管报 broken pipe，
-# pipefail 下即红——fork.4 首跑实测；linux CI 不受影响）
+# pipefail 下即红——fork.4 首跑实测；linux CI 不受影响）。
+# x86 断言兼容 x86-64（GNU file）与 x86_64（macOS BSD file）两种拼写——
+# fork.4 首跑第二处环境差异实测。
 CHECKBIN="$WORK/bsk-arch-check"
 for tgz in "$DIST"/bsk-v*.tar.gz; do
   case "$tgz" in
     *aarch64*) WANT='(arm64|aarch64)' ;;
-    *x86_64*) WANT='x86-64' ;;
+    *x86_64*) WANT='x86[-_]64' ;;
     *) echo "::error::unexpected archive name: $tgz" >&2; exit 1 ;;
   esac
   tar -xzf "$tgz" -O bsk > "$CHECKBIN"
