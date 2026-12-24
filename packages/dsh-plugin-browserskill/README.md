@@ -29,7 +29,7 @@ If `bsk` is **not** installed on your computer yet, simply invoke `/browser-skil
 
 1. The plugin detects that `bsk` is missing and instructs the DSH agent to run the bundled cross-platform installer (`bin/install-bsk.mjs`, which installs `bsk` into `~/.local/bin` without `sudo`).
 2. Because the plugin automatically adds `~/.local/bin` to the DSH host `PATH`, `bsk` becomes available immediately in the same session without restarting DSH.
-3. The agent runs `bsk doctor` and gives you the [Chrome Web Store](https://chromewebstore.google.com/detail/hhcmgoofomhgciiibhipgmgkgnoenaoi) or [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/browserskill/emacgiaaaiojkkpkddmmdfhmokgmnikg) link if the browser extension still needs to be installed and connected.
+3. The agent runs `bsk doctor` and gives you the [Chrome Web Store](https://chromewebstore.google.com/detail/gioaejdegoglfckapedmlckghpdjgbbe) (BrowserSkill CE) or [GitHub Releases](https://github.com/xqitw/BrowserSkill/releases) link if the browser extension still needs to be installed and connected.
 
 You can also run the bundled CLI installer manually at any time:
 

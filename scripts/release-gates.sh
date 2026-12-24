@@ -1,9 +1,16 @@
 #!/usr/bin/env bash
-# 发版统一门禁（fork.3 评审 P0-4/P0-10 判例）：
+# 发版统一门禁（fork.3 评审 P0-4/P0-10 判例；fork.3 复审 R1/R2 加固）：
 #   1) 已发布 release / 已发布 npm 版本拒绝重发——修正一律发新版本号；撤回走
-#      「删 release + 删 tag」（npm 用 deprecate）显式流程后重建，首发自然放行；
-#   2) tag commit 的 CI（workflow 名 "CI"）必须 success——tag push 与 CI 同时触发，
-#      未出结果则轮询等待（deadline 40 min），不提供绕过通道。
+#      「删 release + 删 tag」（npm 用 deprecate）显式流程后重建，首发自然放行。
+#      仅 404 视为「release 不存在」放行：gh 自身失败（网络/凭据/限流）一律
+#      判红，不 fail-open（复审 R1 判例：mock 401 曾被误当不存在而放行）。
+#   2) tag 解引用指向必须等于传入 commit——tag push 的 GITHUB_SHA / 源 run 的
+#      head_sha 须与 tag 真实指向一致（复审 R2：仅 release-assets 曾绑定，
+#      其余三条链的 dispatch 可与 tag 分叉）。
+#   3) tag commit 的 CI（workflow 名 "CI"、event=push）必须 success——未出
+#      结果则轮询等待（deadline 40 min），不提供绕过通道。event 过滤防同
+#      SHA 的 PR 触发 run 抢位（复审 R2）；tag push 触发由 ci.yml 的 tags
+#      过滤提供（复审 R3：tag 打在非 main HEAD 时也能有 CI run）。
 # 用法: release-gates.sh <tag> <commit-sha> [--npm <pkg>@<version>]
 set -euo pipefail
 
@@ -12,13 +19,27 @@ SHA="${2:?commit sha required}"
 shift 2
 NPM_SPEC=""
 if [ "${1:-}" = "--npm" ]; then NPM_SPEC="${2:?--npm requires a pkg@version spec}"; fi
+REPO="${GITHUB_REPOSITORY:?}"
 
-# 1) 重发守卫：GH release 已存在（含 draft）即拒。fork.3 曾三次移动
-#    cli-v0.7.1-fork.3，令资产分属三个批次、没有任何 commit 拥有完整资产集。
-if gh release view "$TAG" --repo "${GITHUB_REPOSITORY:?}" >/dev/null 2>&1; then
+# 1) 重发守卫：仅 404 放行。fork.3 曾三次移动 cli-v0.7.1-fork.3，令资产分属
+#    三个批次、没有任何 commit 拥有完整资产集。
+ERRFILE="$(mktemp)"
+set +e
+gh api "repos/${REPO}/releases/tags/${TAG}" >/dev/null 2>"$ERRFILE"
+GH_EXIT=$?
+set -e
+if [ $GH_EXIT -eq 0 ]; then
+  rm -f "$ERRFILE"
   echo "::error::release ${TAG} already exists — never republish a published tag; cut a new version instead" >&2
   exit 1
 fi
+if ! grep -q "HTTP 404" "$ERRFILE"; then
+  cat "$ERRFILE" >&2
+  rm -f "$ERRFILE"
+  echo "::error::release lookup for ${TAG} failed (gh exit ${GH_EXIT}) — failing closed instead of treating it as missing" >&2
+  exit 1
+fi
+rm -f "$ERRFILE"
 
 # npm 版本不可变：已存在即拒（fork.3 的两次 npm publish 失败正是版本撞车）。
 if [ -n "$NPM_SPEC" ] && npm view "$NPM_SPEC" version >/dev/null 2>&1; then
@@ -26,15 +47,25 @@ if [ -n "$NPM_SPEC" ] && npm view "$NPM_SPEC" version >/dev/null 2>&1; then
   exit 1
 fi
 
-# 2) 绿色 CI 门禁：按 Actions runs API 按 workflow 名匹配（check-runs 的 name 是
-#    job 名且被分页截断，不能按 "CI" 检索）。head_sha 过滤在 GH 服务端存在
-#    间歇性空返回（200 OK 但列表为空，实测同一查询时有时无），靠高频轮询重试
-#    消化；run 尚未注册/进行中/查询抖动一律继续等，超时即红。
+# 2) tag 指向绑定：tag 解引用必须等于传入 commit（annotated tag 解一层）。
+TAG_SHA="$(gh api "repos/${REPO}/git/ref/tags/${TAG}" --jq '.object.sha')"
+if [ "$(gh api "repos/${REPO}/git/tags/${TAG_SHA}" --jq '.object.type // "commit"')" = "tag" ]; then
+  TAG_SHA="$(gh api "repos/${REPO}/git/tags/${TAG_SHA}" --jq '.object.sha')"
+fi
+if [ "$TAG_SHA" != "$SHA" ]; then
+  echo "::error::tag ${TAG} points at ${TAG_SHA:0:12}, but this run built ${SHA:0:12} — refusing to publish off-target artifacts" >&2
+  exit 1
+fi
+
+# 3) 绿色 CI 门禁：按 Actions runs API 按 workflow 名 + event=push 匹配。
+#    head_sha 过滤在 GH 服务端存在间歇性空返回（200 OK 但列表为空，实测同一
+#    查询时有时无），靠高频轮询重试消化；run 尚未注册/进行中/查询抖动一律
+#    继续等，超时即红。
 echo "Waiting for the CI run on ${SHA:0:12} (deadline 40 min)..."
 DEADLINE=$((SECONDS + 2400))
 while true; do
   LINE="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs?head_sha=${SHA}&per_page=100" \
-    --jq '[.workflow_runs[] | select(.name == "CI")] | first | ((.status // "none") + " " + (.conclusion // "-"))' 2>/dev/null || true)"
+    --jq '[.workflow_runs[] | select(.name == "CI" and .event == "push")] | first | ((.status // "none") + " " + (.conclusion // "-"))' 2>/dev/null || true)"
   STATUS="${LINE%% *}"
   CONCLUSION="${LINE#* }"
   if [ "$STATUS" = "completed" ]; then

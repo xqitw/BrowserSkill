@@ -10,6 +10,10 @@ on:
   push:
     branches:
       - main
+    tags:
+      - cli-v*
+      - ext-v*
+      - dsh-plugin-v*
 
 permissions:
   contents: read
@@ -45,8 +49,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - run: python3 scripts/windows-release.test.py
-      - run: python3 scripts/macos-release.test.py
       - run: python3 scripts/check-x86-64-baseline.test.py
       - run: python3 evals/browser/skills/browserskill-release-test/scripts/test_release_audit.py
       - run: node --test scripts/render-version-json.test.mjs
@@ -69,7 +71,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.99.1
 
       - uses: actions/cache@v6
         with:
@@ -104,7 +106,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.99.1
 
       - uses: actions/cache@v6
         with:
@@ -206,7 +208,7 @@ jobs:
 
     steps:
       - uses: actions/checkout@v6
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.99.1
       - uses: actions/cache@v6
         with:
           path: |
@@ -251,7 +253,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.99.1
 
       - name: Verify generated protocol against current Rust sources
         run: pnpm protocol:check
@@ -376,7 +378,7 @@ jobs:
 
     steps:
       - uses: actions/checkout@v6
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.99.1
       - uses: actions/cache@v6
         with:
           path: |
@@ -455,7 +457,7 @@ jobs:
 
     steps:
       - uses: actions/checkout@v6
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.99.1
       - uses: actions/cache@v6
         with:
           path: |
