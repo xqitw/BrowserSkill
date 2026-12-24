@@ -314,7 +314,7 @@ BrowserSkill 没有必须使用的云服务，也不收集产品遥测。自动�
 bsk update --yes
 ```
 
-手动更新和 daemon 自动更新默认优先从官网国内下载源获取清单与安装包；下载、清单解析、校验或解压失败时回退 GitHub。GitHub 安装包固定为已选版本，并使用同一 SHA256 校验值。两个源都失败时，错误会列出各自的 URL 和失败原因。显式设置 `BSK_UPDATE_MANIFEST_URL` 后，仅使用自定义清单及其中的安装包地址，不启用内置公共源回退。
+手动更新和 daemon 自动更新默认优先从官网国内下载源获取清单与安装包；下载、清单解析、校验或解压失败时回退 GitHub。GitHub 安装包固定为已选版本，并使用同一 SHA256 校验值。两个源都失败时，错误会列出各自的 URL 和失败原因。显式设置 `BSK_UPDATE_MANIFEST_URL` 后，仅使用自定义清单及其中的安装包地址，不启用内置公共源回退。当前为 fork 版本（`x.y.z-fork.n`）时，官方同基线候选（不含 fork 补丁的 `x.y.z`）会被升级守卫拒绝，避免升级静默丢失 fork 补丁；跨基线的上游新版本照常提示。
 
 默认本地配置下，这条命令会在 daemon 继续服务的同时安装新版本并检查它能否运行，然后用新版本在原端口重启 daemon。重启后的 daemon 没有就绪时，会放回旧版本并用它重启 daemon。通过 `--foreground` 启动的 daemon 不会被停止，会继续运行旧版本，请在它所在的终端或进程管理器中重启。如果 `bsk update` 运行在无法重新启动后台 daemon 的环境里（例如 Windows Job 禁止 breakaway 的沙盒），后台 daemon 同样不会被停止，请在沙盒外执行 `bsk daemon restart`。如果使用安装脚本替换了二进制，请随后执行 `bsk daemon restart`。
 
@@ -322,7 +322,7 @@ bsk update --yes
 
 `bsk doctor` 会显示最近一次更新的结果；bsk home 下的 `update-state.json` 记录了它的阶段、结果和错误原因。同一个可执行文件的更新会依次进行，即使来自不同的 bsk home 也是如此，靠的是它旁边的 `.bsk.update.lock`（Windows 上为 `.bsk.exe.update.lock`），这个文件会一直保留。更新确认成功前，旧版本会以 `.bsk.old-*`（Windows 上为 `.bsk.exe.old-*`）的名字留在新版本旁边；仍在运行的旧版本会保留到对应进程退出，之后再启动 daemon 时会清理。Windows 上的自更新依赖重命名正在运行的可执行文件，NTFS 支持这一操作；文件系统不支持时，更新会失败，已安装的版本保持不变。bsk 支持 Windows 10 和 Windows Server 2016 及以上版本。
 
-扩展通过浏览器商店更新。如使用 DeepSeek Harness 插件，CLI 升级后重跑 `bsk install-skill --harness dsh --json` 即可。通过 `bsk --version`、`bsk status` 和 `bsk doctor` 检查版本与连接。使用新功能时，保持 CLI、正在运行的 daemon、扩展和可选 DSH 插件版本匹配。本 README 介绍当前仓库的能力，商店版本可能因审核而滞后；已发布内容以[更新日志](CHANGELOG.md)和 [Releases](https://github.com/xqitw/BrowserSkill/releases) 为准。
+扩展通过浏览器商店更新（Chrome Web Store / Edge Add-ons 版本为手动上架，可能滞后于 GitHub Releases；商店签发的 CRX 是受支持的安装来源）。如使用 DeepSeek Harness 插件，新版本发布后在 profile 里重装插件包（再次执行 `dsh plugin --profile web add @xqitw/browser-skill-dsh-plugin`）。通过 `bsk --version`、`bsk status` 和 `bsk doctor` 检查版本与连接。使用新功能时，保持 CLI、正在运行的 daemon、扩展和可选 DSH 插件版本匹配。本 README 介绍当前仓库的能力；已发布内容以[更新日志](CHANGELOG.md)和 [Releases](https://github.com/xqitw/BrowserSkill/releases) 为准。
 
 受管理的 CLI skill 在文件未被修改时，会随 daemon 启动、`session start` 或 `doctor` 自动同步；本地修改和自定义 skill 会保留。开启新的 Agent 会话以加载更新后的指令，doctor 会提示暂停同步的安装。
 
