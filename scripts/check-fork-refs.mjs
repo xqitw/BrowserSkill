@@ -61,4 +61,6 @@ for (const rel of targets) {
   );
   checked += 1;
 }
-console.log(`fork reference guard passed: ${checked} files clean of ${UPSTREAM} and ${UPSTREAM_CWS_ID}`);
+console.log(
+  `fork reference guard passed: ${checked} files clean of ${UPSTREAM} and ${UPSTREAM_CWS_ID}`,
+);

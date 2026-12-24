@@ -15,8 +15,8 @@
  */
 
 import { execSync } from "node:child_process";
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -276,8 +276,7 @@ async function syncRelease(rel, isLatestCli) {
   // 超时。等长变内容由 version.json 逐字节对账兜底（对账不过 → 全量 overwrite）。
   const existing = new Map((cnbRel.assets || []).map((a) => [a.name, a.size]));
   const sizesAligned =
-    rel.assets.every((a) => existing.get(a.name) === a.size) &&
-    existing.size === rel.assets.length;
+    rel.assets.every((a) => existing.get(a.name) === a.size) && existing.size === rel.assets.length;
   const aligned = sizesAligned && (await manifestAlignedWithGh(tag, rel));
   if (aligned) {
     console.log("  assets aligned (sizes + manifest); skipping re-upload");

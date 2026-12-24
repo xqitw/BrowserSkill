@@ -583,14 +583,15 @@ export async function attachExtensionWorker(send) {
     const result = await send(
       "Runtime.evaluate",
       {
-        expression: "typeof chrome !== 'undefined' && chrome.runtime?.id",
+        expression: "typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().name",
         returnByValue: true,
       },
       sessionId,
     );
-    // Fork: 按扩展 ID 精确匹配（wxt.config.ts 定版的 BrowserSkill CE）。
-    // 名称前缀匹配在装了同前缀扩展的 profile 会 attach 错对象造成假绿（复审 R6）。
-    if (result.result?.value === "gioaejdegoglfckapedmlckghpdjgbbe") return sessionId;
+    // Fork: 精确匹配品牌名 BrowserSkill CE（wxt.config.ts 定版）。不能用扩展
+    // ID 匹配——未打包加载（--load-extension）的 runtime.id 是路径哈希而非商
+    // 店 ID；也不用名称前缀（复审 R6：同前缀扩展会 attach 错对象造成假绿）。
+    if (result.result?.value === "BrowserSkill CE") return sessionId;
     await send("Target.detachFromTarget", { sessionId });
   }
   throw new Error("Test extension worker unavailable");
