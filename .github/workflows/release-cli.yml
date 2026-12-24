@@ -85,17 +85,35 @@ jobs:
             archive: zip
     runs-on: ${{ matrix.os }}
     steps:
-      # Fork: 家用网络对 github.com 的 HTTP/2 协商间歇性失败（HTTP2 framing
-      # layer / connect timeout），self-hosted darwin 腿在 checkout 拉仓即死
-      # （2026-12-24 fork.3 验证轮 aarch64 腿三连败于 checkout）。checkout 前
-      # 强制 git 走 HTTP/1.1；写 runner 用户 global config，self-hosted HOME
-      # 持久、一次配置长期生效，hosted 腿不满足条件跳过。
-      - name: Force git HTTP/1.1 on self-hosted runners
+      # Fork: 家用网络到 github.com 的 HTTPS 链路间歇性不通（HTTP/2 framing、
+      # empty reply、recv timeout 多形态轮换，2026-12-24 加固轮确认 HTTP/1.1
+      # 只救协议层、救不了连接层）。self-hosted darwin 腿改匿名 fetch by sha
+      # ＋5 次重试兜过间歇窗口（public 仓库无需凭据）；hosted 腿不受影响。
+      - name: Checkout with retry (self-hosted, flaky home network)
         if: runner.environment == 'self-hosted'
         shell: bash
-        run: git config --global http.version HTTP/1.1
+        run: |
+          set -euo pipefail
+          rm -rf .git
+          git init -q .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+          ok=""
+          for i in 1 2 3 4 5; do
+            if git -c http.version=HTTP/1.1 fetch --depth 1 origin "${GITHUB_SHA}"; then
+              ok="1"
+              break
+            fi
+            echo "::warning::fetch attempt ${i} failed, retrying in 30s"
+            sleep 30
+          done
+          if [ -z "$ok" ]; then
+            echo "::error::fetch failed after 5 attempts"
+            exit 1
+          fi
+          git checkout -q --detach "${GITHUB_SHA}"
 
       - uses: actions/checkout@v6
+        if: runner.environment != 'self-hosted'
 
       - uses: dtolnay/rust-toolchain@stable
         with:
