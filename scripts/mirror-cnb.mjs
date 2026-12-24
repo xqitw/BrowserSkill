@@ -160,11 +160,14 @@ async function verifyRelease(tag, rel, isLatestCli) {
   }
   // version.json 是国内 update 源（latest/download 直连）的清单，逐字节对账；
   // 大资产不回源下载——GH 侧清单↔资产配对由 release-assets.yml 发布门禁保证。
+  // per-tag 附件下载路径为 /-/releases/download/{tag}/{filename}（无 tags 段；
+  // 首战曾误拼 /-/releases/tags/{tag}/download/... 被 CNB 以 SPA HTML 页响应，
+  // 被本校验当场咬住——校验逻辑价值实证）。
   const manifest = rel.assets.find((a) => a.name === "version.json");
   if (manifest) {
     const ghManifest = await download(manifest.browser_download_url);
     const cnbManifest = await download(
-      `https://cnb.cool/${CNB_SLUG}/-/releases/tags/${tag}/download/version.json`,
+      `https://cnb.cool/${CNB_SLUG}/-/releases/download/${tag}/version.json`,
     );
     if (!ghManifest.equals(cnbManifest)) {
       throw new Error(`verify ${tag}: CNB version.json diverges from the GH manifest`);
