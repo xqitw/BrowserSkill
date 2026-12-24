@@ -3,6 +3,20 @@
 BrowserSkill 的重要变更记录于此，格式参考 [Keep a Changelog](https://keepachangelog.com/)。
 CLI 和扩展可以分别发布，能否连接由协议兼容性决定。更新日志的中英文版本须在同一 PR 中同步更新。
 
+## [0.7.1-fork.4] - 2026-12-24
+
+基于上游 0.7.1 的 fork 发版。交付 fork.3 评审与复审的全部整改（供应链守卫、发版链加固、诊断修复）；相对 fork.3 无新增自动化功能。
+
+### 修复
+- `bsk doctor` 修复提示与 DSH 插件引导现在指向 fork 自有的 Chrome Web Store 列表（BrowserSkill CE），不再指向不带 fork 补丁的上游列表；Edge 提示在商店上架前先链接 GitHub Releases，CI 守卫断言安装链永不引用上游仓库与商店 ID。
+- VOM `incomplete` 诊断不再对慢路径发现的 overlay 遮挡 canvas 报 `excluded:unknown`——与快路径一致记录 `overlay-host` 原因，观察缺口能点名真实拒绝原因。
+- `AGENT_INSTALL.md` 的 DSH 插件安装指引改为与实际 `dsh plugin --profile … add` 流程一致，替换掉装不上插件的 `bsk install-skill` 命令。
+
+### 变更
+- 发版链加固：darwin 双包移出 CI（self-hosted 腿以 `scripts/release-darwin-manual.sh` 作为 Mac-mini 兜底），CI 只构建 linux×2 + windows；四条发版 workflow 全部接入禁重发、tag↔commit 绑定与绿色 CI 门禁；3 平台中间态清单打 `partial` 标记直至手动 darwin 双包补挂。
+- CNB 镜像以 GitHub 为唯一写路径：按 release 增量同步、上传前对清单实测产物 sha256、`make_latest` 锁定最新 CLI release 且元数据校正失败判红、收尾对账资产集合与更新清单；`main` push 现在即时镜像。
+- Rust 工具链在工具链文件与 CI 双处钉版 1.99.1（此前浮动的 `stable` 导致不同批次产物 sha 不一致）。
+
 ## [0.7.1-fork.3] - 2026-12-23
 
 基于上游 0.7.1 的 fork 发版。以下条目均为 fork 相对上游基线携带的变更；上方上游段落保持不变。

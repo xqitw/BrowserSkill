@@ -7,6 +7,22 @@ See the [Chinese changelog](CHANGELOG.zh-CN.md). Update both versions in the sam
 The CLI and extension may release separately. Protocol compatibility
 determines which versions can connect.
 
+## [0.7.1-fork.4] - 2026-12-24
+
+Fork-only release on top of upstream 0.7.1. Ships the fork.3 review and
+re-review remediation (supply-chain guardrails, release-pipeline hardening,
+diagnostic fixes); no new automation features beyond fork.3.
+
+### Fixed
+- `bsk doctor` repair hints and the DSH plugin onboarding now point at the fork's own Chrome Web Store listing (BrowserSkill CE) instead of the upstream listing that carries no fork patches; the Edge hint links to GitHub Releases until the Edge listing is published, and a CI guard asserts the install chain never references the upstream repo or store id.
+- VOM `incomplete` diagnostics no longer report `excluded:unknown` for canvases excluded by overlay hosts discovered on the slow path — the `overlay-host` cause is recorded like on the fast path, so observation gaps name the real rejection reason.
+- The DSH plugin install guide in `AGENT_INSTALL.md` now matches the actual `dsh plugin --profile … add` flow instead of a `bsk install-skill` command that installs no plugin.
+
+### Changed
+- Release pipeline hardening: the darwin pair builds outside CI (self-hosted leg with `scripts/release-darwin-manual.sh` as the Mac-mini fallback), CI builds linux×2 + windows only; all four release workflows run no-republish, tag↔commit-binding and green-CI gates; interim 3-platform manifests are flagged `partial` until the manual darwin pair is attached.
+- The CNB mirror keeps GitHub as the single write path: per-release incremental sync, payload sha256 verified against the manifest before upload, `make_latest` pinned to the newest CLI release with metadata corrections enforced, and end-of-run reconciliation of asset sets plus the update manifest; `main` pushes now mirror immediately.
+- The Rust toolchain is pinned to 1.99.1 in both the toolchain file and CI (floating `stable` previously produced different artifact hashes between build batches).
+
 ## [0.7.1-fork.3] - 2026-12-23
 
 Fork-only release on top of upstream 0.7.1. All entries below are changes the
