@@ -1,6 +1,10 @@
 # CNB 镜像流水线：GitHub 为唯一真源，本仓库（cnb.cool/xqitw/BrowserSkill）为纯镜像
-# + 国内 `bsk update` 源（Release 附件 latest/download 直连，无孤儿分支——该方案已废弃）。
-# 本文件由 GH 侧 main 统一维护，CNB 侧流水线跑时 force 镜像对齐 GH main。
+# + 国内 `bsk update` 源（直连 CNB Release 附件 latest/download；早年的 update-manifest
+# 孤儿分支方案已废弃）。本文件由 GH 侧 main 统一维护，CNB 侧流水线跑时 force 镜像对齐 GH。
+# 镜像逻辑单一入口 scripts/mirror-cnb.mjs（幂等全量对齐 + 收尾校验）：
+# - 本文件：cron 两小时一轮兜底 + CNB 收到 push 时对齐；
+# - GH 侧 sync-cnb.yml：发版 workflow 完成后主动触发同一脚本保时效。
+# 抢先/重复/并发跑均幂等收敛，最后完成者胜且经收尾校验。
 
 .mirror: &mirror
   imports:

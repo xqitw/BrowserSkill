@@ -1,19 +1,15 @@
 name: Sync CNB
 
-# Fork: mirror GitHub (code/tags/releases) to cnb.cool/xqitw/BrowserSkill.
-# The CNB repo is a pure read mirror + the domestic `bsk update` source
-# (CNB release attachments via /releases/latest/download/...).
-#
-# Release assets sync on `workflow_run` instead of `release: published`:
-# releases here are created by the release workflows' GITHUB_TOKEN, and
-# GitHub does not start new runs for events triggered by that token, so a
-# `release` trigger never fires for them.
+# Fork: 发版后主动触发一次 CNB 镜像（git/tags/release 资产/国内 update 清单），
+# 兜底 CNB 侧两小时 cron 的时效。镜像逻辑单一入口 = scripts/mirror-cnb.mjs：
+# 本 workflow 不自行 push git、不对账资产——旧实现双链并发写 CNB、detached HEAD
+# 推 main、无 tag 即假红（fork.3 评审 P0-5/P0-6 判例），全部收敛删除。
+# mirror 幂等（无条件全量 overwrite + 收尾校验），抢先跑、重复跑都收敛到 GH 真源。
+# GH release 由发版 workflow 的 GITHUB_TOKEN 创建，`release: published` 不会
+# 触发本仓新 run，故仍以 workflow_run 订阅四个发版 workflow 的完成事件。
 on:
-  push:
-    branches: [main]
-    tags: ["cli-v*", "ext-v*"]
   workflow_run:
-    workflows: ["Release CLI", "Release Extension", "Release Assets"]
+    workflows: ["Release CLI", "Release Extension", "Release Assets", "Release dsh plugin"]
     types: [completed]
   workflow_dispatch:
 
@@ -25,56 +21,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  sync:
+  mirror:
     if: >-
-      github.event_name == 'push' ||
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
         with:
-          # workflow_run 事件的 GITHUB_SHA 即源 run 的 head_sha——显式固定，
-          # 避免 checkout 到默认分支 HEAD 而漏掉打在非 HEAD 上的发版 tag。
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-          fetch-depth: 0
+          # 镜像逻辑取自 main；GH 真源状态由脚本经 API/git 实时读取，与触发 sha 无关
+          # （旧实现 checkout workflow_run.head_sha 后把 tag commit 推成 CNB main）。
+          ref: main
+          persist-credentials: false
 
-      - name: Push code and tags to CNB
-        env:
-          CNB_TOKEN: ${{ secrets.CNB_TOKEN }}
-        run: |
-          git remote add cnb "https://itxq:${CNB_TOKEN}@cnb.cool/xqitw/BrowserSkill.git"
-          git push cnb "HEAD:refs/heads/main"
-          # Pure mirror semantics: moved/retargeted tags must follow the GH
-          # side (a plain push rejects non-fast-forward tag updates).
-          git push cnb --tags --force
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
 
-      - name: Sync release assets (after a release workflow finished)
-        if: github.event_name == 'workflow_run'
+      - name: Mirror git, releases and update manifest to CNB
         env:
           CNB_TOKEN: ${{ secrets.CNB_TOKEN }}
           GH_TOKEN: ${{ github.token }}
-        run: |
-          # workflow_run's head_branch is the default branch for tag-triggered
-          # runs, so resolve the release tag from the sha the source run built.
-          # 解析不到 tag 视为故障（GH Release 已发布而 CNB 未同步），判红暴露。
-          TAGS="$(git tag --points-at HEAD | grep -E '^(cli-v|ext-v)' || true)"
-          if [ -z "$TAGS" ]; then
-            echo "::error::no release tag points at $(git rev-parse --short HEAD) — GH release would silently miss CNB assets"
-            exit 1
-          fi
-          for t in $TAGS; do
-            bash scripts/sync-cnb.sh "$t"
-          done
-
-      - name: Full mirror (manual dispatch only)
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          CNB_TOKEN: ${{ secrets.CNB_TOKEN }}
-          GH_TOKEN: ${{ github.token }}
-        run: bash scripts/sync-cnb.sh --all
-
-      - name: Skip release sync (code/tag push event)
-        if: github.event_name == 'push'
-        run: echo "Code/tags synced above; release assets sync on workflow_run after the release workflow finishes."
+        run: node scripts/mirror-cnb.mjs
