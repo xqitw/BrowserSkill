@@ -39,10 +39,7 @@ function collectMarkdown(dir) {
 }
 
 const skillDir = join(repoRoot, "crates", "bsk-cli", "skill");
-const targets = [
-  ...exactFiles,
-  ...collectMarkdown(skillDir).map((p) => relative(repoRoot, p)),
-];
+const targets = [...exactFiles, ...collectMarkdown(skillDir).map((p) => relative(repoRoot, p))];
 
 let checked = 0;
 for (const rel of targets) {
