@@ -1,3 +1,5 @@
 [toolchain]
-channel = "stable"
+# 钉版：本地与 CI 同版本（fork.3 复审 R6——stable 浮动曾致同源码两批产物 sha
+# 不同，本机 12-23 批与 CI 01:45 批二进制不一致；1.99.1 为已过 1469 测试的版本）。
+channel = "1.99.1"
 components = ["rustfmt", "clippy"]

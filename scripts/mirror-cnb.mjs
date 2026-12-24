@@ -16,6 +16,7 @@
 
 import { execSync } from "node:child_process";
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -142,6 +143,55 @@ async function uploadAsset(releaseId, asset, buf) {
   console.log(`  asset uploaded: ${asset.name} (${buf.length} bytes)`);
 }
 
+/** CI 构建目标名 → version.json 清单的平台 key（render-version-json.mjs 口径）。 */
+const TARGET_TO_PLATFORM = {
+  "aarch64-apple-darwin": "darwin-arm64",
+  "x86_64-apple-darwin": "darwin-x64",
+  "x86_64-unknown-linux-musl": "linux-x64",
+  "aarch64-unknown-linux-musl": "linux-arm64",
+  "x86_64-pc-windows-msvc": "windows-x64",
+};
+
+function manifestAssetNameToPlatform(name) {
+  const match = name.match(/-([a-z0-9-]+)\.(?:tar\.gz|zip)$/);
+  return match ? TARGET_TO_PLATFORM[match[1]] : undefined;
+}
+
+/** 上传前实测 buf 的 sha256 与清单记录一致；清单缺失或无该平台记录时跳过。 */
+function verifyPayloadSha(tag, asset, buf, manifestJson) {
+  if (!manifestJson) return;
+  const platform = manifestAssetNameToPlatform(asset.name);
+  const expected = platform && manifestJson.assets?.[platform]?.sha256;
+  if (!expected) return;
+  const actual = createHash("sha256").update(buf).digest("hex");
+  if (actual !== expected) {
+    throw new Error(
+      `sync ${tag}: ${asset.name} sha256 ${actual} != manifest ${expected} — refusing to publish a payload the manifest does not vouch for`,
+    );
+  }
+}
+
+async function loadManifestJson(rel) {
+  const manifest = rel.assets.find((a) => a.name === "version.json");
+  if (!manifest) return null;
+  try {
+    return JSON.parse((await download(manifest.browser_download_url)).toString("utf8"));
+  } catch {
+    return null;
+  }
+}
+
+/** CNB per-tag version.json 与 GH 清单逐字节一致（无清单资产的 release 恒 false）。 */
+async function manifestAlignedWithGh(tag, rel) {
+  const manifest = rel.assets.find((a) => a.name === "version.json");
+  if (!manifest) return false;
+  const ghManifest = await download(manifest.browser_download_url);
+  const cnbManifest = await download(
+    `https://cnb.cool/${CNB_SLUG}/-/releases/download/${tag}/version.json`,
+  ).catch(() => null);
+  return cnbManifest !== null && ghManifest.equals(cnbManifest);
+}
+
 /** 收尾一致性校验：镜像后拉回 CNB 侧状态与 GH 对账，不齐即红。 */
 async function verifyRelease(tag, rel, isLatestCli) {
   const cnbAfter = await cnb("GET", `/-/releases/tags/${tag}`);
@@ -186,30 +236,28 @@ async function verifyRelease(tag, rel, isLatestCli) {
   console.log(`  verified: ${rel.assets.length} assets aligned with GH`);
 }
 
-/** Release 镜像：无条件全量对齐 GH assets + 元数据校正 + 收尾校验 */
+/** Release 镜像：增量对齐 GH assets（复审 R4）+ 元数据校正 + 收尾校验 */
 async function syncRelease(rel, isLatestCli) {
   const tag = rel.tag_name;
   console.log(`=== ${tag} (prerelease=${rel.prerelease}) ===`);
 
   let cnbRel;
+  // make_latest 仅最新 CLI release（复审 R5）：CNB 的 latest 决定国内 update
+  // 源路由，多个 cli release 恒 true 会按 PATCH 顺序脆弱地抢位。
+  const wantMakeLatest = isLatestCli ? "true" : "false";
   try {
     cnbRel = await cnb("GET", `/-/releases/tags/${tag}`);
     // 存量 release 元数据校正：历史上两条镜像链写入口径不一致（fork.3 P0-5
-    // 判例），统一对齐 GH 侧与「latest 恒为 CLI release」约定。元数据不齐不
-    // 损坏数据，校正失败降级为警告，不阻断镜像。
-    const wantMakeLatest = tag.startsWith("cli-v") ? "true" : "false";
+    // 判例）。make_latest 错位会改写 update 源路由（复审 R5），校正失败判红，
+    // 不再降级为警告。
     if (String(cnbRel.make_latest) !== wantMakeLatest || cnbRel.prerelease !== rel.prerelease) {
-      try {
-        await cnb("PATCH", `/-/releases/${cnbRel.id}`, {
-          name: rel.name || tag,
-          body: rel.body || "",
-          prerelease: rel.prerelease,
-          make_latest: wantMakeLatest,
-        });
-        console.log("  CNB release metadata corrected");
-      } catch (error) {
-        console.error(`  metadata correction failed (non-fatal): ${error?.message ?? error}`);
-      }
+      await cnb("PATCH", `/-/releases/${cnbRel.id}`, {
+        name: rel.name || tag,
+        body: rel.body || "",
+        prerelease: rel.prerelease,
+        make_latest: wantMakeLatest,
+      });
+      console.log("  CNB release metadata corrected");
     }
   } catch (error) {
     if (!/\b404\b/.test(String(error?.message ?? error))) throw error;
@@ -218,19 +266,34 @@ async function syncRelease(rel, isLatestCli) {
       name: rel.name || tag,
       body: rel.body || "",
       prerelease: rel.prerelease,
-      make_latest: tag.startsWith("cli-v") ? "true" : "false",
+      make_latest: wantMakeLatest,
     });
     console.log("  CNB release created");
   }
 
-  // 无条件全量 overwrite：GH assets 是唯一真源，不靠启发式判等跳过。
-  for (const asset of rel.assets) {
-    console.log(`  asset to sync: ${asset.name}`);
-    const buf = await download(asset.browser_download_url);
-    if (buf.length !== asset.size) {
-      throw new Error(`downloaded ${asset.name} size ${buf.length} != ${asset.size}`);
+  // 增量对齐（复审 R4）：资产集合（名+size）与 version.json 对账都一致才跳过
+  // 重传——随 release 累积，无条件全量 overwrite 会逼近 sync-cnb 的 20min
+  // 超时。等长变内容由 version.json 逐字节对账兜底（对账不过 → 全量 overwrite）。
+  const existing = new Map((cnbRel.assets || []).map((a) => [a.name, a.size]));
+  const sizesAligned =
+    rel.assets.every((a) => existing.get(a.name) === a.size) &&
+    existing.size === rel.assets.length;
+  const aligned = sizesAligned && (await manifestAlignedWithGh(tag, rel));
+  if (aligned) {
+    console.log("  assets aligned (sizes + manifest); skipping re-upload");
+  } else {
+    const ghManifestJson = await loadManifestJson(rel);
+    for (const asset of rel.assets) {
+      console.log(`  asset to sync: ${asset.name}`);
+      const buf = await download(asset.browser_download_url);
+      if (buf.length !== asset.size) {
+        throw new Error(`downloaded ${asset.name} size ${buf.length} != ${asset.size}`);
+      }
+      // 上传前实测 sha256 与清单一致（复审 R5）：清单承诺的内容才允许上 CNB，
+      // 强于「门禁保证 GH 侧配对」的间接链路。
+      verifyPayloadSha(tag, asset, buf, ghManifestJson);
+      await uploadAsset(cnbRel.id, asset, buf);
     }
-    await uploadAsset(cnbRel.id, asset, buf);
   }
   await verifyRelease(tag, rel, isLatestCli);
 }

@@ -123,13 +123,16 @@ jobs:
             exit 1
           fi
           git checkout -q --detach "${GITHUB_SHA}"
+          # 持久 runner 的工作区残留（rm -rf .git 不清 untracked 文件）会污染
+          # 构建（复审 R6）；保留 target 作增量缓存，其余一律清掉。
+          git clean -qfdx -e target
 
       - uses: actions/checkout@v6
         if: runner.environment != 'self-hosted'
         with:
           persist-credentials: false
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.99.1
         with:
           targets: ${{ matrix.target }}
 

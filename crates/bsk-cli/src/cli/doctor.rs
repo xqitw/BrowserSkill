@@ -22,12 +22,15 @@ use crate::daemon::probe::{self, Probe};
 use crate::daemon::start_error::{DaemonStartFailure, recovery_hint};
 use crate::daemon::state::PROTOCOL_VERSION;
 
-/// Chrome Web Store listing for the browser-skill extension.
+/// Chrome Web Store listing for the fork's BrowserSkill CE extension
+/// (gioaejdegoglfckapedmlckghpdjgbbe; the upstream hhcmgoof… listing ships no
+/// fork patches and must never be suggested).
 const EXTENSION_STORE_URL: &str =
-    "https://chromewebstore.google.com/detail/hhcmgoofomhgciiibhipgmgkgnoenaoi";
+    "https://chromewebstore.google.com/detail/gioaejdegoglfckapedmlckghpdjgbbe";
 
-/// Edge Add-ons listing for the browser-skill extension.
-const EXTENSION_STORE_URL_EDGE: &str = "https://microsoftedge.microsoft.com/addons/detail/browserskill/emacgiaaaiojkkpkddmmdfhmokgmnikg";
+/// Edge Add-ons build is manually published (store ID pending); until it is
+/// listed, point Edge users at the GitHub Releases zips.
+const EXTENSION_STORE_URL_EDGE: &str = "https://github.com/xqitw/BrowserSkill/releases";
 
 /// Store listings highlighted in repair hints, in the order they appear.
 const EXTENSION_STORE_URLS: [&str; 2] = [EXTENSION_STORE_URL, EXTENSION_STORE_URL_EDGE];
