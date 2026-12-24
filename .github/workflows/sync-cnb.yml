@@ -7,7 +7,11 @@ name: Sync CNB
 # mirror 幂等（无条件全量 overwrite + 收尾校验），抢先跑、重复跑都收敛到 GH 真源。
 # GH release 由发版 workflow 的 GITHUB_TOKEN 创建，`release: published` 不会
 # 触发本仓新 run，故仍以 workflow_run 订阅四个发版 workflow 的完成事件。
+# main push 亦触发（非发版的代码前进即时镜像；PR #2 曾删此触发致镜像回退
+# 到最长 2h 的 cron 延迟——2026-12-24 三 PR 合流后实测补回）。
 on:
+  push:
+    branches: [main]
   workflow_run:
     workflows: ["Release CLI", "Release Extension", "Release Assets", "Release dsh plugin"]
     types: [completed]
@@ -24,6 +28,7 @@ jobs:
   mirror:
     if: >-
       github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'push' ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 20
