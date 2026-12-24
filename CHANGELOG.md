@@ -7,6 +7,19 @@ See the [Chinese changelog](CHANGELOG.zh-CN.md). Update both versions in the sam
 The CLI and extension may release separately. Protocol compatibility
 determines which versions can connect.
 
+## [Unreleased]
+
+### Added
+
+- Added optional HTTP request capture to CLI and MCP recordings, with redacted request URLs and step IDs in `trace.json` (#140).
+- `bsk diagnostics export --output diagnostics.zip` saves redacted CLI checks, daemon status and recent daemon logs, including when the extension is disconnected. See [BrowserSkill diagnostics](docs/diagnostics.md).
+
+### Fixed
+
+- Fixed debug evidence keeping text typed into private key and passphrase fields in clear. A page field whose name or label contains `private_key` or `passphrase` (`sshPrivateKey`, "Private key") now has its value redacted, like password, secret and API key fields. Names such as `public_key`, `passport` and `private_message` are kept.
+- Fixed extension `WSTransport` authentication-backoff reconnect handling (`apps/extension/src/transport/ws-transport.ts`): track `authBackoffUntil` with a monotonic clock (`performance.now()`, with `Date.now()` fallback) so backward wall-clock shifts cannot keep rejecting reconnect attempts with `local_auth_backoff`, re-arm the reconnect timer if it wakes before backoff expires, and shorten a pending auth-backoff timer when `resetAuthenticationBackoff()` is called on an active transport without re-arming after an explicit disconnect (#843).
+- Fixed `bsk view` and MCP `bsk_inspect(action="view")` reporting a missing, unreadable, or malformed saved observation file as a daemon failure (`is the daemon running?`, exit code 2) even though `bsk view` never contacts the daemon. File and format failures now use the caller-side `local_file_error` contract (exit code 1, `not_found` for a missing file, `invalid_params` otherwise) with a hint pointing at the saved file, and an empty `--find` is rejected as `invalid_params`.
+- Report a missing URL in `bsk navigate` as an invalid argument (#684).
 ## [0.7.1-fork.4] - 2026-12-24
 
 Fork-only release on top of upstream 0.7.1. Ships the fork.3 review and
@@ -48,7 +61,6 @@ unchanged.
 - Fixed drag capture gestures being rejected after the default 1s input budget: the capture path now passes the same `inputBudgetMs` as the DOM path (`hold + duration + 1s`), and its inter-step pauses resolve early on abort so held buttons are released promptly.
 - Fixed the `raw-mouse` action hint advertising `"kind":"press"` when the protocol enum is `pressed`/`moved`/`released`, which made a first attempt fail twice.
 - Fixed the CNB mirror chain so fork releases actually reach the CNB mirror: corrected a variable-shadowing bug that produced `/-/releases/undefined/...` upload URLs, moved release-asset sync from a structurally dead `release` trigger to `workflow_run`, made `--all` sync every tag instead of only the first, and force-push tags so retargeted release tags follow the GitHub side.
-
 ## [0.7.1] - 2026-12-18
 
 ### Added
