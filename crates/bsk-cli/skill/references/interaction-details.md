@@ -35,8 +35,10 @@ for click. `--from-offset-x/y` and `--to-offset-x/y` adjust the endpoints from
 their visible action points in top-level viewport CSS pixels. Offsets inside
 out-of-process frames are unsupported. Use the actual thumb/handle when present.
 
-Under target policy, endpoint drags with `--to` need only `--context`; displacement-only
-drags with `--dx`/`--dy` also require sync's single-use `--observation` receipt.
+Under target policy, endpoint drags with `--to` need only `--context`. An untargeted
+displacement drag (`--dx`/`--dy`) in the private Agent Window also needs only `--context`;
+on shared or borrowed tabs it additionally requires sync's single-use `--observation`
+receipt.
 Under strict policy, drag's optional `--observation-id <id>` rejects a superseded ref map;
 use the token from the matching observe/snapshot/continuation. Neither observation flag
 replaces `--context`. Never substitute a newer observation into an old decision.
@@ -47,10 +49,14 @@ DOM refs: screenshot the visual ref and anchor `click`/`drag` at original PNG
 coordinates with `--capture <id> --image-x/--image-y`
 ([Canvas](screenshots-and-canvas.md) has the full workflow). For gestures DOM
 events cannot express on canvas, `bsk raw-mouse` (or `bsk step --action
-raw-mouse`) sends ordered native steps — `kind` is `pressed`/`moved`/`released`
-with viewport `x`/`y`, passed inline via `--actions-json` or as a file via
-`--actions-file`; complete every press/move/release gesture in order. Firefox
-reports `input_fidelity: "synthetic"` for raw-mouse; prefer `--trusted`.
+raw-mouse`) sends 1-64 ordered native steps — `kind` is `pressed`/`moved`/`released`
+with non-negative, finite viewport `x`/`y`, passed inline via `--actions-json` or
+as a file via `--actions-file`; complete every press/move/release gesture in
+order. Under target policy raw-mouse is untargeted: it needs sync's single-use
+`--observation`, and as a plan/step it may only be the first step. Delivery has
+no hit verification — observe or screenshot afterwards to confirm the gesture
+took effect. Firefox reports `input_fidelity: "synthetic"` for raw-mouse;
+prefer `--trusted`.
 VOM `[draggable]`, `[drag-handle]` and `[drop-target]` are evidence-based hints,
 not promises that an application will accept a gesture. Some custom targets
 have no detectable hint and need a known selector.

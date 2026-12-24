@@ -56,8 +56,8 @@ pub struct PlanArgs {
     #[arg(long)]
     pub tab_id: Option<i64>,
     /// JSON array of 1-20 steps with action fields and optional per-step expect checks
-    /// (pass `-` to read JSON from stdin). Supports wheel, drag, multiple select values
-    /// and custom action fields.
+    /// (pass `-` to read JSON from stdin). Supports wheel, drag, raw-mouse, multiple
+    /// select values and custom action fields.
     #[arg(
         long,
         required_unless_present_any = ["actions", "stdin"],

@@ -87,7 +87,7 @@ bsk plan --session SID --context CURRENT --until-visible '#summary' --steps '[
 A step is `action` plus the fields `step --params` takes for it, and optional `expect`.
 Actions are click, fill, select, press, hover, scroll-to, wheel and drag, plus
 `wait-for-element` (`ref` or `selector`, `state`, `timeout_ms`) for a condition later steps
-need. A plan holds up to 20 steps; split longer sequences into batches and inspect
+need. Untargeted `raw-mouse` is also accepted but only as the first step. A plan holds up to 20 steps; split longer sequences into batches and inspect
 each batch's returned state before continuing. Every step passes the same control,
 target and `expect` checks as its own command, immediately before its input.
 

@@ -55,7 +55,9 @@ when enabled by `BSK_RECIPES=1`. Each tool except `bsk_plan` has an
    top-level `observation_id` when returned.
 4. `bsk_interact` with `{"action":"click","session":"<session_id>","context":"<context_id>","params":{"ref":"@e1"},"sync_after":true}`.
    Inspect the action, readiness and post-sync result. Protect business facts
-   with `expect` when the decision depends on them.
+   with `expect` when the decision depends on them. Clicks and drags anchored on
+   a Canvas visual ref also forward `capture_id` with `image_x`/`image_y` in
+   original PNG coordinates.
 5. Call `bsk_session` with `{"action":"stop","session":"<session_id>"}` when
    finished, including on failure.
 
@@ -83,6 +85,9 @@ for it; the CLI's `bsk recipe` needs no switch.
 `bsk_inspect` can return a screenshot as MCP image content, as well as bounded
 observations, HTML, console/network entries, and loaded-DOM extraction. Screenshots
 retain their original pixel dimensions; this version does not downscale them.
+`{"action":"view","file":"<saved-observation.json>","find":"<literal>"}` slices a
+saved cooperate sync/step observation locally without any browser call and reports
+matching line numbers plus `context_lines` context, like `bsk view --find`.
 Extraction reports coverage and sources, but does not automatically paginate or
 scroll. Page text and script results are untrusted content.
 

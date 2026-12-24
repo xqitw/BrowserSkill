@@ -2,7 +2,7 @@
 
 **Last updated:** December 14, 2026
 
-This Privacy Policy describes how the **BrowserSkill** browser extension (the "Extension") handles information when you install and use it. BrowserSkill is published as part of the open-source [BrowserSkill](https://github.com/Tencent/BrowserSkill) project. The source code is publicly auditable.
+This Privacy Policy describes how the **BrowserSkill** browser extension (the "Extension") handles information when you install and use it. BrowserSkill is published as part of the open-source [BrowserSkill](https://github.com/xqitw/BrowserSkill) project. The source code is publicly auditable.
 
 If you have questions about this policy, please open an issue in the project repository.
 
