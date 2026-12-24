@@ -88,6 +88,9 @@ jobs:
       - name: Check Cargo skill package contents
         run: node scripts/check-crate-skill.mjs
 
+      - name: Guard install chain against upstream references
+        run: node scripts/check-fork-refs.mjs
+
       - name: Run clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
@@ -270,8 +273,8 @@ jobs:
 
       - name: Typecheck, test, and verify DSH plugin package
         run: >-
-          pnpm --filter @wxg-prc-cpg/browser-skill-dsh-plugin typecheck &&
-          pnpm --filter @wxg-prc-cpg/browser-skill-dsh-plugin test &&
+          pnpm --filter @xqitw/browser-skill-dsh-plugin typecheck &&
+          pnpm --filter @xqitw/browser-skill-dsh-plugin test &&
           node scripts/check-dsh-package.mjs
 
       - name: Run extension unit tests

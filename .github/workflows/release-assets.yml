@@ -1,8 +1,9 @@
 name: Release Assets
 
 # Fork: 上游 CLI 发版链的收尾由 Publish CLI 完成（等待腾讯内部 Windows 签名并验证
-# Mac 公证后挂 Release）——fork 无内部签名/公证服务，Publish CLI 已禁用。本 workflow
-# 接管收尾：直接用无签名产物挂 GH Release（Win SmartScreen / Mac Gatekeeper 提示属预期）。
+# Mac 公证后挂 Release）——fork 无内部签名/公证服务，Publish CLI 已移除自动触发
+# （文件仅存上游对齐锚点）。本 workflow 接管收尾：直接用无签名产物挂 GH Release
+# （Win SmartScreen / Mac Gatekeeper 提示属预期）。
 # 产物契约对齐上游 windows-release.py：4×tar.gz + 1×zip + version.json，集合强校验。
 on:
   workflow_run:

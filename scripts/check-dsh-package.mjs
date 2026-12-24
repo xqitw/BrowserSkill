@@ -1,4 +1,4 @@
-// Run after building `@wxg-prc-cpg/browser-skill-dsh-plugin`.
+// Run after building `@xqitw/browser-skill-dsh-plugin`.
 // Packs the actual npm tarball, unpacks it outside the repository, verifies
 // every bundled skill/installer asset byte-for-byte against the canonical repo
 // sources, and exercises the packed plugin inside a real Cordis + SkillRegistry runtime.
@@ -22,6 +22,19 @@ let skillFiber;
 let pluginFiber;
 
 try {
+  // 包名一致性守卫：包内 name 与根脚本/CI filter 必须同指 @xqitw scope。
+  // fork 判例：包名切换漏改 filter 后 CI 与 dsh:test 静默命中不到项目（P0-8）。
+  const pluginPkg = JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8"));
+  assert.equal(pluginPkg.name, "@xqitw/browser-skill-dsh-plugin", "plugin package name drifted");
+  for (const rel of ["package.json", ".github/workflows/ci.yml"]) {
+    const text = readFileSync(join(repoRoot, rel), "utf8");
+    assert(
+      !text.includes("@wxg-prc-cpg/browser-skill-dsh-plugin"),
+      `${rel} still references the pre-fork plugin scope`,
+    );
+    assert(text.includes(pluginPkg.name), `${rel} must reference ${pluginPkg.name}`);
+  }
+
   const packResult = JSON.parse(
     execSync("npm pack --ignore-scripts --json", {
       cwd: pkgDir,
