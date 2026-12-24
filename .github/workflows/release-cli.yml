@@ -85,6 +85,16 @@ jobs:
             archive: zip
     runs-on: ${{ matrix.os }}
     steps:
+      # Fork: 家用网络对 github.com 的 HTTP/2 协商间歇性失败（HTTP2 framing
+      # layer / connect timeout），self-hosted darwin 腿在 checkout 拉仓即死
+      # （2026-12-24 fork.3 验证轮 aarch64 腿三连败于 checkout）。checkout 前
+      # 强制 git 走 HTTP/1.1；写 runner 用户 global config，self-hosted HOME
+      # 持久、一次配置长期生效，hosted 腿不满足条件跳过。
+      - name: Force git HTTP/1.1 on self-hosted runners
+        if: runner.environment == 'self-hosted'
+        shell: bash
+        run: git config --global http.version HTTP/1.1
+
       - uses: actions/checkout@v6
 
       - uses: dtolnay/rust-toolchain@stable
