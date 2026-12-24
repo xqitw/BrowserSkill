@@ -270,8 +270,8 @@ jobs:
 
       - name: Typecheck, test, and verify DSH plugin package
         run: >-
-          pnpm --filter @wxg-prc-cpg/browser-skill-dsh-plugin typecheck &&
-          pnpm --filter @wxg-prc-cpg/browser-skill-dsh-plugin test &&
+          pnpm --filter @xqitw/browser-skill-dsh-plugin typecheck &&
+          pnpm --filter @xqitw/browser-skill-dsh-plugin test &&
           node scripts/check-dsh-package.mjs
 
       - name: Run extension unit tests

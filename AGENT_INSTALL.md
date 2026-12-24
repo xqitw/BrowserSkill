@@ -44,11 +44,12 @@ may retain its old PATH even after a new terminal picks up the installation.
 
 ## 2. Install for the intended agent harness
 
-- **DeepSeek Harness (`dsh`):** install the [DSH plugin](README.md#deepseek-harness-plugin)
-  into the user's profile (`bsk install-skill --harness dsh --json`,
-  replacing `web` with their profile name), or install the skill directly via
-  `bsk install-skill --harness dsh --json`. The plugin already bundles `browser-skill`
-  and heals `~/.local/bin` on `PATH`, so skip `bsk install-skill` when the plugin is added.
+- **DeepSeek Harness (`dsh`):** prefer the [DSH plugin](README.md#deepseek-harness-plugin)
+  for the user's profile: `dsh plugin --profile web add @xqitw/browser-skill-dsh-plugin`,
+  then `dsh --profile web` (replace `web` with their profile name). The plugin already
+  bundles `browser-skill`, heals `~/.local/bin` on `PATH`, and replaces the profile's
+  existing skill, so skip `bsk install-skill` when the plugin is added. Without the
+  plugin, install the skill directly via `bsk install-skill --harness dsh --json`.
 - **Supported harnesses:** inspect the available IDs and paths:
 
   ```sh
