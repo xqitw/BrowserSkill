@@ -67,22 +67,16 @@ jobs:
 
   build-cli:
     needs: [resolve, guard]
-    timeout-minutes: 60 # self-hosted darwin 腿曾挂 8 小时不可观测，硬上限兜底
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
-          # Fork: darwin 双腿走 self-hosted runner（jianghudeMac-Pro, Intel）——
-          # 免费池 macOS runner（intel/arm64 两池）对 darwin 构建存在 ~15min
-          # 结构性随机回收（fork.3 四轮实测：intel 双灭/ARM 单灭/双灭交替），
-          # 2026-12-23 起迁 self-hosted。aarch64 交叉 + x86_64 原生，
-          # Rust target 不依赖宿主架构，产物形态不变。
-          - target: aarch64-apple-darwin
-            os: [self-hosted, macOS, X64]
-            archive: tar.gz
-          - target: x86_64-apple-darwin
-            os: [self-hosted, macOS, X64]
-            archive: tar.gz
+          # Fork: darwin 双包不进 CI——GitHub 免费 macOS 池随机回收长构建
+          # （fork.3 四轮实测）、self-hosted 家用网络 checkout 间歇死（HTTP/1.1
+          # 与 5 次重试均只部分救，2026-12-24 收官轮双腿全灭），且免费资源
+          # 社区普遍吃紧。darwin 双包走 scripts/release-darwin-manual.sh 在
+          # Mac-mini 手动构建补挂（2026-12-24 拍板），CI 恒构建 linux×2+win。
           # Pin to ubuntu-24.04: ubuntu-latest (ubuntu-26.04) enables the
           # amd64v3 APT variant whose GCC 15 and musl-dev default to
           # -march=x86-64-v3 (AVX2/BMI2), breaking pre-Haswell x86-64 CPUs.
@@ -97,38 +91,7 @@ jobs:
             archive: zip
     runs-on: ${{ matrix.os }}
     steps:
-      # Fork: 家用网络到 github.com 的 HTTPS 链路间歇性不通（HTTP/2 framing、
-      # empty reply、recv timeout 多形态轮换，2026-12-24 加固轮确认 HTTP/1.1
-      # 只救协议层、救不了连接层）。self-hosted darwin 腿改匿名 fetch by sha
-      # ＋5 次重试兜过间歇窗口（public 仓库无需凭据）；hosted 腿不受影响。
-      - name: Checkout with retry (self-hosted, flaky home network)
-        if: runner.environment == 'self-hosted'
-        shell: bash
-        run: |
-          set -euo pipefail
-          rm -rf .git
-          git init -q .
-          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
-          ok=""
-          for i in 1 2 3 4 5; do
-            if git -c http.version=HTTP/1.1 fetch --depth 1 origin "${GITHUB_SHA}"; then
-              ok="1"
-              break
-            fi
-            echo "::warning::fetch attempt ${i} failed, retrying in 30s"
-            sleep 30
-          done
-          if [ -z "$ok" ]; then
-            echo "::error::fetch failed after 5 attempts"
-            exit 1
-          fi
-          git checkout -q --detach "${GITHUB_SHA}"
-          # 持久 runner 的工作区残留（rm -rf .git 不清 untracked 文件）会污染
-          # 构建（复审 R6）；保留 target 作增量缓存，其余一律清掉。
-          git clean -qfdx -e target
-
       - uses: actions/checkout@v6
-        if: runner.environment != 'self-hosted'
         with:
           persist-credentials: false
 

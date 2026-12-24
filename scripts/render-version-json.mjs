@@ -34,6 +34,10 @@ const { values } = parseArgs({
     branch: { type: "string", default: "main" },
     dist: { type: "string" },
     out: { type: "string" },
+    // darwin 双包手动补挂（release-darwin-manual.sh）模式下首渲允许平台缺失：
+    // 缺失平台不出现在 assets（bsk update 对无条目平台报不可用），补挂后重渲
+    // 覆盖为完整清单。默认仍严格全平台强校验。
+    "allow-missing": { type: "boolean", default: false },
   },
 });
 
@@ -74,6 +78,10 @@ function assetEntry(platformKey, triple) {
 
   const path = join(dist, filename);
   if (!existsSync(path)) {
+    if (values["allow-missing"]) {
+      console.error(`[allow-missing] skipping ${platformKey}: ${path} not built yet`);
+      return undefined;
+    }
     console.error(`missing release asset for checksum: ${path}`);
     process.exit(1);
   }
@@ -85,7 +93,9 @@ function assetEntry(platformKey, triple) {
 }
 
 const assets = Object.fromEntries(
-  Object.entries(PLATFORMS).map(([key, triple]) => [key, assetEntry(key, triple)]),
+  Object.entries(PLATFORMS)
+    .map(([key, triple]) => [key, assetEntry(key, triple)])
+    .filter(([, entry]) => entry !== undefined),
 );
 
 const manifest = {

@@ -71,7 +71,9 @@ jobs:
           set -euo pipefail
           mkdir -p dist
           gh run download "$SOURCE_RUN_ID" --repo "$GITHUB_REPOSITORY" -D artifacts
-          # Unix 四包（darwin ×2 / linux musl ×2）构建 job 已打好最终 tar.gz，直接收
+          # linux musl 双包构建 job 已打好最终 tar.gz，直接收（darwin 双包不进
+          # CI——由 scripts/release-darwin-manual.sh 在 Mac-mini 手动构建后补挂
+          # GH Release 并重渲 version.json，见该脚本头注释）
           find artifacts -name 'bsk-v*.tar.gz' -type f -exec cp {} dist/ \;
           # Windows：unsigned exe（跳过签名请求文件）打包 zip
           EXE="$(find artifacts -name 'bsk.exe' -type f | head -n 1)"
@@ -82,7 +84,7 @@ jobs:
           # 集合强校验：build-cli matrix fail-fast:false 下部分 leg 失败会产残缺集，数不对即拒
           TGZ="$(find dist -name 'bsk-v*.tar.gz' -type f | wc -l | tr -d ' ')"
           ZIP="$(find dist -name '*.zip' -type f | wc -l | tr -d ' ')"
-          [ "$TGZ" = "4" ] || { echo "Expect 4 tar.gz artifacts, got ${TGZ}" >&2; exit 1; }
+          [ "$TGZ" = "2" ] || { echo "Expect 2 tar.gz artifacts (linux musl ×2), got ${TGZ}" >&2; exit 1; }
           [ "$ZIP" = "1" ] || { echo "Expect 1 windows zip, got ${ZIP}" >&2; exit 1; }
           echo '== dist =='
           ls -la dist/
@@ -111,12 +113,14 @@ jobs:
 
       - name: Render version.json (install.sh default-path manifest)
         run: |
-          # install.sh 默认路径从 releases/latest/download/version.json 拉清单，缺它装不上
+          # install.sh 默认路径从 releases/latest/download/version.json 拉清单，缺它装不上。
+          # --allow-missing：darwin 双包尚未补挂（手动 SOP），首渲只含 CI 已构建
+          # 平台；darwin 条目由 release-darwin-manual.sh 补挂后重渲覆盖。
           node scripts/render-version-json.mjs \
             --version "$VERSION" --repo "$GITHUB_REPOSITORY" \
             --server-url "$GITHUB_SERVER_URL" \
             --branch main \
-            --dist dist --out dist/version.json
+            --dist dist --out dist/version.json --allow-missing
 
       - name: Publish CLI release
         env:

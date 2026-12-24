@@ -44,3 +44,51 @@ test("renders asset URLs with sha256 checksums from dist files", () => {
   );
   assert.equal(manifest.assets["darwin-arm64"].sha256, expectedSha);
 });
+
+test("allow-missing skips unbuilt platforms instead of failing", () => {
+  const tmp = mkdtempSync(join(tmpdir(), "bsk-version-json-"));
+  const dist = join(tmp, "dist");
+  const out = join(tmp, "version.json");
+  const version = "9.8.7";
+  mkdirSync(dist);
+  // 仅构建 linux 双包（darwin 手动补挂 SOP 的首渲形态）
+  writeFileSync(join(dist, `bsk-v${version}-x86_64-unknown-linux-musl.tar.gz`), "linux x64\n");
+  writeFileSync(join(dist, `bsk-v${version}-aarch64-unknown-linux-musl.tar.gz`), "linux arm64\n");
+
+  // 默认严格模式：缺平台即 exit 1
+  let strict;
+  try {
+    execFileSync(process.execPath, [
+      scriptPath,
+      "--version",
+      version,
+      "--repo",
+      "xqitw/BrowserSkill",
+      "--dist",
+      dist,
+      "--out",
+      join(tmp, "strict.json"),
+    ]);
+    strict = 0;
+  } catch (error) {
+    strict = error.status;
+  }
+  assert.notEqual(strict, 0, "missing platforms must fail without --allow-missing");
+
+  // --allow-missing：缺失平台跳过条目，仅渲染已构建平台
+  execFileSync(process.execPath, [
+    scriptPath,
+    "--version",
+    version,
+    "--repo",
+    "xqitw/BrowserSkill",
+    "--dist",
+    dist,
+    "--out",
+    out,
+    "--allow-missing",
+  ]);
+  const manifest = JSON.parse(readFileSync(out, "utf8"));
+  assert.deepEqual(Object.keys(manifest.assets).sort(), ["linux-arm64", "linux-x64"]);
+  assert(!("darwin-arm64" in manifest.assets), "unbuilt darwin entries must be omitted");
+});
