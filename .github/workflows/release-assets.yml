@@ -27,9 +27,11 @@ jobs:
   publish-cli-assets:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 50 # 含等待绿色 CI 的 40min 轮询
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Resolve source run, tag and version
         env:
@@ -46,9 +48,18 @@ jobs:
             cli-v*) ;;
             *) echo "Source run was not triggered by a cli-v tag (head_branch=${TAG})" >&2; exit 1 ;;
           esac
+          # tag 必须指向源 run 实际构建的 commit（fork.3 P0-10 判例：仅按 head_branch
+          # 取 tag 未校验指向，曾与资产批次错位）。annotated tag 解一层引用。
+          SRC_SHA="$(printf '%s' "$META" | jq -r '.head_sha')"
+          TAG_SHA="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" --jq '.object.sha')"
+          if [ "$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${TAG_SHA}" --jq '.object.type // "commit"')" = "tag" ]; then
+            TAG_SHA="$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${TAG_SHA}" --jq '.object.sha')"
+          fi
+          [ "$TAG_SHA" = "$SRC_SHA" ] || { echo "::error::tag ${TAG} points at ${TAG_SHA}, but the source run built ${SRC_SHA}" >&2; exit 1; }
+          bash scripts/release-gates.sh "$TAG" "$SRC_SHA"
           echo "TAG=${TAG}" >> "$GITHUB_ENV"
           echo "VERSION=${TAG#cli-v}" >> "$GITHUB_ENV"
-          echo "Resolved tag=${TAG} (conclusion=${CONCL})"
+          echo "Resolved tag=${TAG} (conclusion=${CONCL}, sha=${SRC_SHA})"
 
       - name: Collect CLI build artifacts
         env:
@@ -73,6 +84,28 @@ jobs:
           [ "$ZIP" = "1" ] || { echo "Expect 1 windows zip, got ${ZIP}" >&2; exit 1; }
           echo '== dist =='
           ls -la dist/
+
+      - name: Verify payload architecture per archive
+        run: |
+          set -euo pipefail
+          # 防「构建目标↔产物架构错位」静默出包（fork.3 darwin 腿事故家族）：
+          # 逐包解出二进制用 file 断言架构，Windows zip 校验 PE32+ 头。
+          for tgz in dist/bsk-v*.tar.gz; do
+            case "$tgz" in
+              *aarch64*) WANT='(arm64|aarch64)' ;;
+              *x86_64*) WANT='x86-64' ;;
+              *) echo "::error::unexpected archive name: $tgz" >&2; exit 1 ;;
+            esac
+            GOT="$(tar -xzf "$tgz" -O bsk | file -)"
+            echo "$tgz → $GOT"
+            echo "$GOT" | grep -qE "$WANT" || { echo "::error::$tgz payload architecture mismatch" >&2; exit 1; }
+            if [[ "$tgz" == *x86_64* ]] && echo "$GOT" | grep -qE 'arm64|aarch64'; then
+              echo "::error::$tgz payload is ARM, expected x86-64" >&2; exit 1
+            fi
+          done
+          GOT="$(unzip -p dist/bsk-v*-x86_64-pc-windows-msvc.zip bsk.exe | file -)"
+          echo "win zip → $GOT"
+          echo "$GOT" | grep -q 'PE32+' || { echo "::error::windows zip payload is not a PE32+ x86-64 executable" >&2; exit 1; }
 
       - name: Render version.json (install.sh default-path manifest)
         run: |

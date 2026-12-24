@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  actions: read # release-gates.sh 读取 tag commit 的 CI check-runs
 
 concurrency:
   group: release-extension-${{ github.ref }}
@@ -21,6 +22,8 @@ jobs:
       tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Resolve extension version
         id: version
@@ -39,8 +42,11 @@ jobs:
   guard:
     needs: resolve
     runs-on: ubuntu-latest
+    timeout-minutes: 50 # 含等待绿色 CI 的 40min 轮询
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Verify tag matches extension package.json version
         shell: bash
@@ -54,11 +60,19 @@ jobs:
           fi
           echo "Version guard passed: ${RELEASE_VERSION}"
 
+      - name: Release gates (no republish, green CI)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/release-gates.sh "${{ needs.resolve.outputs.tag }}" "$GITHUB_SHA"
+
   build-extension:
     needs: [resolve, guard]
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - uses: pnpm/action-setup@v6
 
@@ -109,8 +123,11 @@ jobs:
   build-firefox-extension:
     needs: [resolve, guard]
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - uses: pnpm/action-setup@v6
 
@@ -239,8 +256,11 @@ jobs:
   release:
     needs: [resolve, build-extension, build-firefox-extension]
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Download Chrome build artifact
         uses: actions/download-artifact@v8
