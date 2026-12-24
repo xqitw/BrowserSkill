@@ -301,12 +301,12 @@ describe("Canvas discovery", () => {
       candidates: [],
       complete: false,
     });
-    // 排除的 canvas 现在浮出为 incomplete 问题（overlay 路径无候选原因 → unknown）
+    // 排除的 canvas 浮出为 incomplete 问题，慢路径与快路径一致标注 overlay 宿主原因
     expect((await discoverVisualCandidates(facts([doc]))).issues).toMatchObject([
       {
         backendNodeId: 10,
         reason: "facts-unavailable",
-        detail: "excluded:unknown",
+        detail: "excluded:overlay-host",
       },
     ]);
   });

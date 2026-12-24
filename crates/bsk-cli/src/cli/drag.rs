@@ -95,11 +95,45 @@ fn target(value: String, x: f64, y: f64) -> Result<DragTarget, CliError> {
     })
 }
 
+/// Local fail-closed validation of `--capture` combinations. Mirrors the
+/// extension's drag contract (`drag.ts`): capture anchors press-move-release
+/// delta gestures only, at non-negative finite canvas coordinates. Invalid
+/// combinations are rejected here instead of surfacing as `invalid_params`
+/// after a daemon + extension round-trip (mirrors click's local validation in
+/// `orchestration::validate_click_params`).
+fn validate_capture_drag(args: &DragArgs, has_destination_target: bool) -> Result<(), CliError> {
+    if args.capture.is_none() {
+        return Ok(());
+    }
+    if args.mode == CliDragMode::ClickMoveClick {
+        return Err(CliError::Local(anyhow::anyhow!(
+            "--capture supports press-move-release mode only (default); click-move-click cannot anchor a captured canvas point"
+        )));
+    }
+    if has_destination_target {
+        return Err(CliError::Local(anyhow::anyhow!(
+            "--capture requires a --dx/--dy delta destination, not --to"
+        )));
+    }
+    let (Some(x), Some(y)) = (args.image_x, args.image_y) else {
+        return Err(CliError::Local(anyhow::anyhow!(
+            "--capture requires --image-x and --image-y"
+        )));
+    };
+    if !x.is_finite() || x < 0.0 || !y.is_finite() || y < 0.0 {
+        return Err(CliError::Local(anyhow::anyhow!(
+            "--image-x/--image-y must be non-negative finite numbers"
+        )));
+    }
+    Ok(())
+}
+
 pub fn dispatch(
     args: DragArgs,
     ctx: &super::business_rpc::ClientContext,
     format: Format,
 ) -> Result<(), CliError> {
+    validate_capture_drag(&args, args.to.is_some() || args.target_pos.is_some())?;
     let to = args.to.or(args.target_pos);
     if to.is_none() && (args.to_offset_x.is_some() || args.to_offset_y.is_some()) {
         return Err(CliError::Local(anyhow::anyhow!(
@@ -253,6 +287,117 @@ mod tests {
             .is_err()
         );
         assert!(Cli::try_parse_from(["bsk", "drag", "e3", "--session", "test"]).is_err());
+    }
+    #[test]
+    fn capture_gate_rejects_invalid_combinations_locally() {
+        fn drag(argv: &[&str]) -> DragArgs {
+            let Command::Drag(args) = Cli::try_parse_from(argv).unwrap().command else {
+                panic!("drag")
+            };
+            args
+        }
+        // 合法基线：capture + delta 手势放行
+        let ok = drag(&[
+            "bsk",
+            "drag",
+            "@e3",
+            "--capture",
+            "cap1",
+            "--image-x",
+            "10",
+            "--image-y",
+            "20",
+            "--dx",
+            "30",
+            "--dy",
+            "0",
+            "--session",
+            "test",
+        ]);
+        assert!(validate_capture_drag(&ok, false).is_ok());
+        // capture 只支持 press-move-release
+        let cmm = drag(&[
+            "bsk",
+            "drag",
+            "@e3",
+            "--capture",
+            "cap1",
+            "--image-x",
+            "10",
+            "--image-y",
+            "20",
+            "--dx",
+            "30",
+            "--dy",
+            "0",
+            "--mode",
+            "click-move-click",
+            "--session",
+            "test",
+        ]);
+        let err = validate_capture_drag(&cmm, false).unwrap_err().to_string();
+        assert!(err.contains("press-move-release"), "{err}");
+        // capture 需要 delta 目的地，不接受 --to
+        let to = drag(&[
+            "bsk",
+            "drag",
+            "@e3",
+            "--capture",
+            "cap1",
+            "--image-x",
+            "10",
+            "--image-y",
+            "20",
+            "--to",
+            "@e8",
+            "--session",
+            "test",
+        ]);
+        let err = validate_capture_drag(&to, true).unwrap_err().to_string();
+        assert!(err.contains("--dx/--dy delta"), "{err}");
+        // 坐标必须非负有限
+        let negative = drag(&[
+            "bsk",
+            "drag",
+            "@e3",
+            "--capture",
+            "cap1",
+            "--image-x",
+            "-1",
+            "--image-y",
+            "20",
+            "--dx",
+            "30",
+            "--dy",
+            "0",
+            "--session",
+            "test",
+        ]);
+        let err = validate_capture_drag(&negative, false)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("non-negative finite"), "{err}");
+        let fractional = drag(&[
+            "bsk",
+            "drag",
+            "@e3",
+            "--capture",
+            "cap1",
+            "--image-x",
+            "10.5",
+            "--image-y",
+            "20",
+            "--dx",
+            "30",
+            "--dy",
+            "0",
+            "--session",
+            "test",
+        ]);
+        assert!(validate_capture_drag(&fractional, false).is_ok());
+        // 无 capture 直接放行
+        let plain = drag(&["bsk", "drag", "@e3", "--to", "@e8", "--session", "test"]);
+        assert!(validate_capture_drag(&plain, true).is_ok());
     }
     #[test]
     fn parses_click_move_click_and_rejects_unknown_modes() {
