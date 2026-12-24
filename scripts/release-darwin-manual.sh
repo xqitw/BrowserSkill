@@ -66,13 +66,17 @@ tar -czf "$DIST/bsk-v${VERSION}-aarch64-apple-darwin.tar.gz" -C "target/aarch64-
 tar -czf "$DIST/bsk-v${VERSION}-x86_64-apple-darwin.tar.gz" -C "target/x86_64-apple-darwin/release" bsk
 
 echo "=== 2/4 payload architecture self-check ==="
+# 经文件中转（macOS BSD tar 对 `tar -O | file -` 的提前关管报 broken pipe，
+# pipefail 下即红——fork.4 首跑实测；linux CI 不受影响）
+CHECKBIN="$WORK/bsk-arch-check"
 for tgz in "$DIST"/bsk-v*.tar.gz; do
   case "$tgz" in
     *aarch64*) WANT='(arm64|aarch64)' ;;
     *x86_64*) WANT='x86-64' ;;
     *) echo "::error::unexpected archive name: $tgz" >&2; exit 1 ;;
   esac
-  GOT="$(tar -xzf "$tgz" -O bsk | file -)"
+  tar -xzf "$tgz" -O bsk > "$CHECKBIN"
+  GOT="$(file "$CHECKBIN")"
   echo "$(basename "$tgz") → $GOT"
   echo "$GOT" | grep -qE "$WANT" || { echo "::error::$tgz payload architecture mismatch" >&2; exit 1; }
   if [[ "$tgz" == *x86_64* ]] && echo "$GOT" | grep -qE 'arm64|aarch64'; then
