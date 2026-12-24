@@ -42,8 +42,11 @@ fi
   echo "::error::HEAD (${LOCAL_HEAD:0:12}) != tag ${TAG} (${TAG_SHA:0:12}) — the darwin pair would not match the CI-built linux/win pair; check out the tag commit first" >&2
   exit 1
 }
-[ -z "$(git status --porcelain)" ] || {
-  echo "::error::dirty worktree — uncommitted changes would silently compile into the darwin pair" >&2
+# 工作树断言收窄到构建输入（crates 与版本清单）：darwin 包只编译这些——
+# 脚本/文档自身的热修不进产物，放行（fork.4 首跑判例：pipefix 热修被
+# 全树断言误拦，跑脚本与改脚本互为死锁）
+[ -z "$(git status --porcelain -- crates apps packages Cargo.toml Cargo.lock)" ] || {
+  echo "::error::dirty build inputs (crates/apps/packages/Cargo.*) — uncommitted changes would silently compile into the darwin pair" >&2
   exit 1
 }
 CARGO_VERSION="$(grep '^version' Cargo.toml | head -1 | sed 's/.*"\(.*\)".*/\1/')"
