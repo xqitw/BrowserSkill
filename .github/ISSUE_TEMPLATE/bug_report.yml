@@ -14,7 +14,7 @@ body:
       label: Prerequisites
       description: Please verify the following before submitting.
       options:
-        - label: I have searched existing [open and closed issues](https://github.com/Tencent/BrowserSkill/issues) to ensure this is not a duplicate.
+        - label: I have searched existing [open and closed issues](https://github.com/xqitw/BrowserSkill/issues) to ensure this is not a duplicate.
           required: true
         - label: I have verified that all sensitive data (passwords, tokens, API keys, private URLs, personal info) have been redacted from logs and snippets.
           required: true

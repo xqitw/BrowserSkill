@@ -1,11 +1,11 @@
 # bsk
 
-Command-line interface and background daemon for [BrowserSkill](https://github.com/Tencent/BrowserSkill).
+Command-line interface and background daemon for [BrowserSkill](https://github.com/xqitw/BrowserSkill).
 
 Install:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Tencent/BrowserSkill/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/xqitw/BrowserSkill/main/install.sh | sh
 export PATH="${BSK_INSTALL_DIR:-$HOME/.local/bin}:$PATH"
 ```
 
