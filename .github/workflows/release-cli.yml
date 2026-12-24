@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  actions: read # release-gates.sh 读取 tag commit 的 CI check-runs
 
 concurrency:
   group: release-cli-${{ github.ref }}
@@ -21,6 +22,8 @@ jobs:
       tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Resolve CLI version
         id: version
@@ -39,8 +42,11 @@ jobs:
   guard:
     needs: resolve
     runs-on: ubuntu-latest
+    timeout-minutes: 50 # 含等待绿色 CI 的 40min 轮询
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Verify tag matches Cargo.toml workspace version
         shell: bash
@@ -54,8 +60,14 @@ jobs:
           fi
           echo "Version guard passed: ${RELEASE_VERSION}"
 
+      - name: Release gates (no republish, green CI)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/release-gates.sh "${{ needs.resolve.outputs.tag }}" "$GITHUB_SHA"
+
   build-cli:
     needs: [resolve, guard]
+    timeout-minutes: 60 # self-hosted darwin 腿曾挂 8 小时不可观测，硬上限兜底
     strategy:
       fail-fast: false
       matrix:
@@ -114,6 +126,8 @@ jobs:
 
       - uses: actions/checkout@v6
         if: runner.environment != 'self-hosted'
+        with:
+          persist-credentials: false
 
       - uses: dtolnay/rust-toolchain@stable
         with:

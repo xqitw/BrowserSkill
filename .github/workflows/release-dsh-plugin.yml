@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  actions: read # release-gates.sh 读取 tag commit 的 CI check-runs
 
 concurrency:
   group: release-dsh-plugin-${{ github.ref }}
@@ -25,6 +26,8 @@ jobs:
       tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Resolve plugin version
         id: version
@@ -43,8 +46,11 @@ jobs:
   guard:
     needs: resolve
     runs-on: ubuntu-latest
+    timeout-minutes: 50 # 含等待绿色 CI 的 40min 轮询
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Verify tag matches package.json name and version
         shell: bash
@@ -63,15 +69,23 @@ jobs:
           fi
           echo "Version guard passed: ${PKG_NAME}@${RELEASE_VERSION}"
 
+      - name: Release gates (no republish, green CI, npm immutability)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/release-gates.sh "${{ needs.resolve.outputs.tag }}" "$GITHUB_SHA" --npm "${PACKAGE_NAME}@${{ needs.resolve.outputs.version }}"
+
   publish:
     needs: [resolve, guard]
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     # Secret NPM_TOKEN is stored on the "npm-publish" GitHub Environment.
     environment: npm-publish
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - uses: pnpm/action-setup@v6
 
