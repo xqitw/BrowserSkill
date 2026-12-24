@@ -987,7 +987,12 @@ export async function buildDocumentIndex<T extends DecodedNode>(
         complete = complete && !item.parentMissing;
         ancestryComplete.set(item.backendNodeId, complete);
       }
-      if (overlay) excludedBackendNodeIds.add(item.backendNodeId);
+      if (overlay) {
+        excludedBackendNodeIds.add(item.backendNodeId);
+        // 与快路径一致：overlay 下的 canvas 标注宿主原因，不落 unknown 兜底
+        // （视觉发现必走本慢路径，缺标注会让 excluded:<cause> 诊断退化）。
+        if (item.tag === "canvas") exclusionCauses.set(item.backendNodeId, "overlay-host");
+      }
     }
   }
   if (!options?.deferHiddenTextExclusions) {
