@@ -239,44 +239,22 @@ it.skipIf(!old)(
 );
 
 it.skipIf(!current || !old)(
-  "current CLI can issue, list and revoke remote grants on the released daemon",
+  "current CLI reads remote grants on the released daemon but defers writes to a restart",
   async () => {
     const serverArgs = ["--mode", "server", "--public-url", `${DEFAULT_DAEMON_WS_URL}/extension`];
-    const url = await start(old!, 0, serverArgs);
-    const link = new URL(await cli(current!, "daemon", "pair"));
-    expect(link.pathname).toBe("/extension");
-    const exchanged = await fetch(new URL("/extension/authorize", url.replace("ws:", "http:")), {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${link.hash.slice(1)}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({ action: "pair", next_token: "g".repeat(43), label: "legacy remote" }),
-    });
-    expect(exchanged.status).toBe(200);
-    const grant = await exchanged.json();
-    const devices = JSON.parse(await cli(current!, "daemon", "devices"));
-    expect(devices).toEqual([
-      expect.objectContaining({ kind: "remote", device_id: grant.device_id }),
-    ]);
-    await cli(current!, "daemon", "revoke", grant.device_id);
-    expect(JSON.parse(await cli(old!, "daemon", "devices"))).toEqual([]);
-    await cli(current!, "daemon", "revoke", "--all");
-
-    // A CLI must not report a complete revocation if the legacy server
-    // cannot revoke local credentials that a newer daemon would accept.
-    const oldStopped = once(daemon!, "exit");
-    daemon!.kill();
-    await oldStopped;
-    await start(current!);
-    await cli(current!, "daemon", "pair");
-    const currentStopped = once(daemon!, "exit");
-    daemon!.kill();
-    await currentStopped;
     await start(old!, 0, serverArgs);
+    // The current store persists version-2 snapshots the released daemon
+    // cannot read, so the CLI refuses legacy writes instead of silently
+    // corrupting the grants that daemon is serving.
+    await expect(cli(current!, "daemon", "pair")).rejects.toHaveProperty(
+      "stderr",
+      expect.stringContaining("restart the daemon"),
+    );
+    // Listing stays read-only compatible across the store formats.
+    expect(JSON.parse(await cli(current!, "daemon", "devices"))).toEqual([]);
     await expect(cli(current!, "daemon", "revoke", "--all")).rejects.toHaveProperty(
       "stderr",
-      expect.stringContaining("local pairings also exist"),
+      expect.stringContaining("restart the daemon"),
     );
   },
   20_000,

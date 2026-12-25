@@ -49,6 +49,16 @@ pub struct AuthorizationStore {
     path: PathBuf,
 }
 
+/// An outstanding pairing credential, identified by the hash of its token.
+/// `rebind_to` marks a link that revives an existing device identity instead
+/// of creating a new grant (server mode `pair --rebind`).
+#[derive(Clone, Serialize, Deserialize)]
+struct Pairing {
+    expires_at: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    rebind_to: Option<String>,
+}
+
 #[derive(Default, Serialize, Deserialize)]
 struct State {
     version: u32,
@@ -56,7 +66,7 @@ struct State {
     pairing_ttl: u64,
     device_ttl: u64,
     renew_after: u64,
-    pairings: BTreeMap<String, i64>,
+    pairings: BTreeMap<String, Pairing>,
     devices: BTreeMap<String, Device>,
 }
 
@@ -128,6 +138,36 @@ fn date(timestamp: i64) -> String {
 fn hash(token: &str) -> String {
     URL_SAFE_NO_PAD.encode(Sha256::digest(token.as_bytes()))
 }
+/// Persist in the oldest format that can express the state: a store holding
+/// no rebind pairings round-trips as a version-1 snapshot, so pre-rebind
+/// daemons keep reading it and a rollback stays possible. The version-2
+/// shape (structured pairings) is only written while a rebind link is still
+/// live: an expired link can never be consumed, so it must not pin the
+/// snapshot at version 2.
+fn snapshot_value(state: &State) -> serde_json::Value {
+    if state
+        .pairings
+        .values()
+        .all(|pairing| pairing.rebind_to.is_none() || pairing.expires_at <= now())
+    {
+        return serde_json::json!({
+            "version": 1,
+            "public_url": state.public_url,
+            "pairing_ttl": state.pairing_ttl,
+            "device_ttl": state.device_ttl,
+            "renew_after": state.renew_after,
+            "pairings": state
+                .pairings
+                .iter()
+                .map(|(hash, pairing)| (hash.clone(), pairing.expires_at))
+                .collect::<BTreeMap<String, i64>>(),
+            "devices": state.devices,
+        });
+    }
+    let mut value = serde_json::to_value(state).expect("serializable authorization store");
+    value["version"] = serde_json::json!(2);
+    value
+}
 pub fn valid_token(token: &str) -> bool {
     (32..=256).contains(&token.len())
         && token
@@ -190,10 +230,9 @@ impl AuthorizationStore {
         }
         let mut state = self.read_state()?;
         let result = work(&mut state)?;
-        state.version = 1;
         let mut file = tempfile::NamedTempFile::new_in(parent)
             .context("create temporary authorization snapshot")?;
-        serde_json::to_writer(file.as_file_mut(), &state)?;
+        serde_json::to_writer(file.as_file_mut(), &snapshot_value(&state))?;
         file.as_file_mut()
             .flush()
             .context("flush authorization snapshot")?;
@@ -224,13 +263,29 @@ impl AuthorizationStore {
     }
 
     fn read_state(&self) -> Result<State> {
-        let state: State = match fs::read(&self.path) {
-            Ok(bytes) => serde_json::from_slice(&bytes).context("invalid authorization store")?,
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => State::default(),
+        let bytes = match fs::read(&self.path) {
+            Ok(bytes) => bytes,
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(State::default()),
             Err(err) => return Err(err).context("read authorization snapshot"),
         };
+        // Version 1 stored pairings as bare expiry timestamps; upgrade them in
+        // memory so pre-rebind snapshots keep working without a rewrite.
+        let mut value: serde_json::Value =
+            serde_json::from_slice(&bytes).context("invalid authorization store")?;
+        if value.get("version").and_then(serde_json::Value::as_u64) == Some(1)
+            && let Some(pairings) = value
+                .get_mut("pairings")
+                .and_then(serde_json::Value::as_object_mut)
+        {
+            for entry in pairings.values_mut() {
+                if let Some(expires_at) = entry.as_i64() {
+                    *entry = serde_json::json!({ "expires_at": expires_at });
+                }
+            }
+        }
+        let state: State = serde_json::from_value(value).context("invalid authorization store")?;
         ensure!(
-            state.version <= 1,
+            state.version <= 2,
             "unsupported authorization store version"
         );
         Ok(state)
@@ -253,21 +308,35 @@ impl AuthorizationStore {
         })
     }
 
-    pub fn pair(&self) -> Result<String> {
+    pub fn pair(&self, rebind: Option<&str>) -> Result<String> {
         self.transaction(true, |state| {
             ensure!(
                 !state.public_url.is_empty(),
                 "start `bsk daemon start --mode server` before generating a pairing link"
             );
-            state.pairings.retain(|_, expiry| *expiry > now());
+            state
+                .pairings
+                .retain(|_, pairing| pairing.expires_at > now());
             ensure!(
                 state.pairings.len() < 100,
                 "too many outstanding pairing links"
             );
+            let rebind_to = match rebind {
+                // Expired grants are accepted targets: revival is the point.
+                Some(target) => {
+                    ensure!(state.devices.contains_key(target), "device grant not found");
+                    Some(target.to_string())
+                }
+                None => None,
+            };
             let credential = token();
-            state
-                .pairings
-                .insert(hash(&credential), now() + state.pairing_ttl as i64);
+            state.pairings.insert(
+                hash(&credential),
+                Pairing {
+                    expires_at: now() + state.pairing_ttl as i64,
+                    rebind_to,
+                },
+            );
             Ok(format!("{}#{credential}", state.public_url))
         })
     }
@@ -320,44 +389,59 @@ impl AuthorizationStore {
             let timestamp = now();
             let id = match request.action.as_str() {
                 "pair" => {
-                    ensure!(
-                        state
-                            .pairings
-                            .get(&credential_hash)
-                            .is_some_and(|expiry| *expiry > timestamp),
-                        "invalid authorization"
-                    );
-                    ensure!(
-                        state.devices.len() < 1000,
-                        "device limit reached; revoke unused grants"
-                    );
-                    let id = uuid::Uuid::new_v4().simple().to_string();
-                    let browser_id = loop {
-                        let candidate = format!("{:08x}", rand::random::<u32>());
-                        if !state
-                            .devices
-                            .values()
-                            .any(|device| device.browser_id == candidate)
-                        {
-                            break candidate;
+                    let rebind_to = match state.pairings.get(&credential_hash) {
+                        Some(pairing) if pairing.expires_at > timestamp => {
+                            pairing.rebind_to.clone()
                         }
+                        _ => bail!("invalid authorization"),
                     };
-                    state.devices.insert(
-                        id.clone(),
-                        Device {
-                            browser_id,
-                            token_hash: next_hash,
-                            previous_hash: None,
-                            label: request
-                                .label
-                                .chars()
-                                .filter(|c| !c.is_control())
-                                .take(100)
-                                .collect(),
-                            expires_at: timestamp + state.device_ttl as i64,
-                            renew_after: timestamp + state.renew_after as i64,
-                        },
-                    );
+                    let id = if let Some(target) = rebind_to {
+                        // The grant may have expired while orphaned; revival is
+                        // the point. Only the credential rotates — identity,
+                        // label and server-side history stay put.
+                        let device = state
+                            .devices
+                            .get_mut(&target)
+                            .context("rebind target no longer exists")?;
+                        device.token_hash = next_hash;
+                        device.previous_hash = None;
+                        device.expires_at = timestamp + state.device_ttl as i64;
+                        device.renew_after = timestamp + state.renew_after as i64;
+                        target
+                    } else {
+                        ensure!(
+                            state.devices.len() < 1000,
+                            "device limit reached; revoke unused grants"
+                        );
+                        let id = uuid::Uuid::new_v4().simple().to_string();
+                        let browser_id = loop {
+                            let candidate = format!("{:08x}", rand::random::<u32>());
+                            if !state
+                                .devices
+                                .values()
+                                .any(|device| device.browser_id == candidate)
+                            {
+                                break candidate;
+                            }
+                        };
+                        state.devices.insert(
+                            id.clone(),
+                            Device {
+                                browser_id,
+                                token_hash: next_hash,
+                                previous_hash: None,
+                                label: request
+                                    .label
+                                    .chars()
+                                    .filter(|c| !c.is_control())
+                                    .take(100)
+                                    .collect(),
+                                expires_at: timestamp + state.device_ttl as i64,
+                                renew_after: timestamp + state.renew_after as i64,
+                            },
+                        );
+                        id
+                    };
                     state.pairings.remove(&credential_hash);
                     id
                 }
@@ -486,7 +570,16 @@ mod tests {
         }
     }
     fn pairing(store: &AuthorizationStore) -> String {
-        store.pair().unwrap().rsplit_once('#').unwrap().1.to_owned()
+        pairing_with(store, None)
+    }
+    fn pairing_with(store: &AuthorizationStore, rebind: Option<&str>) -> String {
+        store
+            .pair(rebind)
+            .unwrap()
+            .rsplit_once('#')
+            .unwrap()
+            .1
+            .to_owned()
     }
 
     #[test]
@@ -528,7 +621,7 @@ mod tests {
             std::thread::sleep(Duration::from_millis(100));
             drop(reader);
         });
-        store.pair().unwrap();
+        store.pair(None).unwrap();
         release.join().unwrap();
     }
 
@@ -588,7 +681,13 @@ mod tests {
         let expired_link = pairing(&store);
         store
             .transaction(true, |state| {
-                state.pairings.insert(hash(&expired_link), now() - 1);
+                state.pairings.insert(
+                    hash(&expired_link),
+                    Pairing {
+                        expires_at: now() - 1,
+                        rebind_to: None,
+                    },
+                );
                 Ok(())
             })
             .unwrap();
@@ -651,7 +750,7 @@ mod tests {
             .unwrap();
         lock.lock_exclusive().unwrap();
         let started = Instant::now();
-        let error = store.pair().unwrap_err();
+        let error = store.pair(None).unwrap_err();
         assert!(
             error.chain().any(|cause| cause.is::<StoreBusy>()),
             "a held lock must surface as StoreBusy, got: {error:#}"
@@ -659,6 +758,152 @@ mod tests {
         // Contention is retried up to the deadline instead of failing at once.
         assert!(started.elapsed() >= Duration::from_millis(400));
         drop(lock);
-        assert!(store.pair().is_ok());
+        assert!(store.pair(None).is_ok());
+    }
+
+    #[test]
+    fn snapshots_downgrade_to_version1_while_no_rebind_pairing_exists() {
+        let (_home, store) = setup();
+        let version_of = || {
+            serde_json::from_slice::<serde_json::Value>(&fs::read(&store.path).unwrap()).unwrap()
+                ["version"]
+                .as_u64()
+                .unwrap()
+        };
+        let credential = token();
+        store
+            .exchange(&pairing(&store), request("pair", &credential))
+            .unwrap();
+        assert_eq!(version_of(), 1);
+        // Issuing a rebind link (before it is consumed) requires version 2.
+        let device_id = store.devices().unwrap()[0].device_id.clone();
+        let link = store.pair(Some(&device_id)).unwrap();
+        assert_eq!(version_of(), 2);
+        // Consuming it leaves only plain pairings, so the snapshot falls back.
+        let rebind_credential = link.rsplit_once('#').unwrap().1.to_owned();
+        store
+            .exchange(&rebind_credential, request("pair", &token()))
+            .unwrap();
+        assert_eq!(version_of(), 1);
+    }
+
+    #[test]
+    fn expired_rebind_links_stop_pinning_the_snapshot_at_version2() {
+        let (_home, store) = setup();
+        let version_of = || {
+            serde_json::from_slice::<serde_json::Value>(&fs::read(&store.path).unwrap()).unwrap()
+                ["version"]
+                .as_u64()
+                .unwrap()
+        };
+        let credential = token();
+        let grant = store
+            .exchange(&pairing(&store), request("pair", &credential))
+            .unwrap();
+        let link = store.pair(Some(&grant.device_id)).unwrap();
+        assert_eq!(version_of(), 2);
+        // The link is abandoned: its TTL lapses without being consumed.
+        let link_hash = hash(link.rsplit_once('#').unwrap().1);
+        store
+            .transaction(true, |state| {
+                state.pairings.get_mut(&link_hash).unwrap().expires_at = now() - 1;
+                Ok(())
+            })
+            .unwrap();
+        // An expired link can never be consumed, so the very write that aged
+        // it out must already downgrade the snapshot for pre-rebind daemons.
+        assert_eq!(version_of(), 1);
+        // Later writes (renew) keep the store in the readable version-1 shape.
+        let renewed = token();
+        store
+            .exchange(&credential, request("renew", &renewed))
+            .unwrap();
+        assert_eq!(version_of(), 1);
+    }
+
+    #[test]
+    fn rebind_inherits_identity_revives_orphans_and_stays_single_use() {
+        let (_home, store) = setup();
+        let credential = token();
+        let original = store
+            .exchange(&pairing(&store), request("pair", &credential))
+            .unwrap();
+        let browser = store.authenticate(&credential).unwrap().browser_id;
+
+        // The browser wipes its credential; the server-side grant lingers expired.
+        store
+            .transaction(true, |state| {
+                state
+                    .devices
+                    .get_mut(&original.device_id)
+                    .unwrap()
+                    .expires_at = now() - 1;
+                Ok(())
+            })
+            .unwrap();
+        assert!(store.authenticate(&credential).is_err());
+        assert!(!store.is_authorized(&original.device_id));
+
+        // A rebind pairing revives the very same identity under a new credential.
+        let link = pairing_with(&store, Some(&original.device_id));
+        let replacement = token();
+        let grant = store
+            .exchange(&link, request("pair", &replacement))
+            .unwrap();
+        assert_eq!(grant.device_id, original.device_id);
+        let device = store.authenticate(&replacement).unwrap();
+        assert_eq!(device.device_id, original.device_id);
+        assert_eq!(device.browser_id, browser);
+        // No second grant was created and the stale credential stays dead.
+        assert_eq!(store.devices().unwrap().len(), 1);
+        assert!(store.authenticate(&credential).is_err());
+        assert!(
+            store
+                .exchange(&credential, request("renew", &token()))
+                .is_err()
+        );
+        // The inherited identity keeps rotating normally.
+        let next = token();
+        store
+            .exchange(&replacement, request("renew", &next))
+            .unwrap();
+        assert_eq!(store.authenticate(&next).unwrap().browser_id, browser);
+        // A rebind link is single use.
+        assert!(store.exchange(&link, request("pair", &token())).is_err());
+    }
+
+    #[test]
+    fn rebind_fails_closed_for_missing_or_revoked_targets() {
+        let (_home, store) = setup();
+        assert!(
+            store
+                .pair(Some("00000000000000000000000000000000"))
+                .is_err()
+        );
+        let first = store
+            .exchange(&pairing(&store), request("pair", &token()))
+            .unwrap();
+        let link = pairing_with(&store, Some(&first.device_id));
+        store.revoke(&first.device_id).unwrap();
+        assert!(store.exchange(&link, request("pair", &token())).is_err());
+    }
+
+    #[test]
+    fn version1_snapshots_migrate_bare_pairing_expiries_in_memory() {
+        let home = tempfile::tempdir().unwrap();
+        let store = AuthorizationStore::at_home(home.path());
+        let legacy = format!(
+            r#"{{"version":1,"public_url":"wss://browser.example/extension","pairing_ttl":300,"device_ttl":7776000,"renew_after":2592000,"pairings":{{"legacyhash":{}}},"devices":{{}}}}"#,
+            now() + 3600
+        );
+        std::fs::write(&store.path, legacy).unwrap();
+        // Reading and pairing must not choke on the pre-rebind format.
+        assert!(store.is_configured().unwrap());
+        assert!(store.pair(None).is_ok());
+        assert!(
+            store
+                .pair(Some("00000000000000000000000000000000"))
+                .is_err()
+        );
     }
 }

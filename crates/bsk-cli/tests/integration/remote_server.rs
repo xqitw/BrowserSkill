@@ -303,7 +303,7 @@ async fn sixty_four_online_browsers_leave_http_exchange_capacity_available() {
     let mut sockets = Vec::new();
     for id in 1..=64 {
         let token = format!("{id:043}");
-        let link = store.pair().unwrap();
+        let link = store.pair(None).unwrap();
         store
             .exchange(
                 link.rsplit_once('#').unwrap().1,

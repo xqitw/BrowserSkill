@@ -384,6 +384,10 @@ pub enum PairedDeviceSummary {
 pub struct LocalAuthPairParams {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub replace: Option<String>,
+    /// Server mode: issue a link that lets a re-installed browser inherit the
+    /// named remote device identity instead of creating a new grant.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rebind: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

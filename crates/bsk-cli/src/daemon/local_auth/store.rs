@@ -132,6 +132,10 @@ impl PairingStore {
             changed: tokio::sync::watch::channel(()).0,
         }
     }
+    // Kept for the upstream legacy-revoke path this fork's read-only legacy
+    // remote maintenance no longer calls; dropping it here would only add
+    // merge noise against upstream.
+    #[allow(dead_code)]
     pub(super) fn has_valid_records_at(home: &std::path::Path) -> Result<bool> {
         let state: State = super::super::json_store::read(&home.join(Self::FILE_NAME))?;
         ensure!(

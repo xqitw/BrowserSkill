@@ -4194,6 +4194,11 @@ export interface LocalAuthDevicesParams {}
  * via the `definition` "LocalAuthPairParams".
  */
 export interface LocalAuthPairParams {
+  /**
+   * Server mode: issue a link that lets a re-installed browser inherit the
+   * named remote device identity instead of creating a new grant.
+   */
+  rebind?: string;
   replace?: string;
 }
 /**
