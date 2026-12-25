@@ -98,7 +98,7 @@ jobs:
           else
             [ "$DRY" = "true" ] || { echo "::error::tag input required unless dry_run=true" >&2; exit 1; }
             SHA="$(gh api "repos/${REPO}/commits/main" --jq '.sha')"
-            VERSION="dryrun-${SHA:0:12}"
+            VERSION="" # dry_run：版本待 tarball 解出后按 Cargo.toml 实测回填
             TAG=""
           fi
           {
@@ -121,10 +121,16 @@ jobs:
             "https://codeload.github.com/${GITHUB_REPOSITORY}/tar.gz/${SHA}" -o "$TARBALL"
           tar -xzf "$TARBALL" -C "$WORK/src" --strip-components 1
           rm -f "$TARBALL"
-          # 防混版本（manual.sh preflight 同款断言，tarball 版）
+          # 防混版本（manual.sh preflight 同款断言，tarball 版）；dry_run 无 tag
+          # 时以 tarball 实测版本回填（产物名带真实版本，断言天然闭环）
           CARGO_VERSION="$(grep '^version' "$WORK/src/Cargo.toml" | head -1 | sed 's/.*"\(.*\)".*/\1/')"
-          [ "$CARGO_VERSION" = "$VERSION" ] \
-            || { echo "::error::tarball Cargo.toml version (${CARGO_VERSION}) != ${VERSION} — tarball/tag mismatch" >&2; exit 1; }
+          if [ -n "$TAG" ]; then
+            [ "$CARGO_VERSION" = "$VERSION" ] \
+              || { echo "::error::tarball Cargo.toml version (${CARGO_VERSION}) != ${VERSION} — tarball/tag mismatch" >&2; exit 1; }
+          else
+            VERSION="$CARGO_VERSION"
+            echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          fi
           echo "WORK=$WORK" >> "$GITHUB_ENV"
           echo "tarball ok: ${GITHUB_REPOSITORY}@${SHA:0:12}"
 
