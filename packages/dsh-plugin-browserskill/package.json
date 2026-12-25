@@ -1,7 +1,7 @@
 {
   "name": "@xqitw/browser-skill-dsh-plugin",
   "description": "DeepSeek Harness plugin that bundles the BrowserSkill skill and on-demand bsk CLI setup",
-  "version": "0.7.1-fork.4",
+  "version": "0.7.1-fork.5",
   "license": "MIT",
   "publishConfig": {
     "access": "public",
