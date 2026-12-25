@@ -36,7 +36,7 @@ concurrency:
 jobs:
   build-darwin:
     runs-on: self-hosted
-    timeout-minutes: 60
+    timeout-minutes: 90 # 首跑实测：tarball 8m + 双 target 全量 32m + finalize 轮询上限 30m（评审寒潭 P3：60 撞线）
     env:
       GH_TOKEN: ${{ github.token }}
       # 节点判例：CI 任务非交互 PATH 不含 /usr/local/{bin,cargo/bin}，显式补齐
@@ -55,11 +55,15 @@ jobs:
           rustup target list --installed
 
       - name: Resolve tag / sha / version (API preflight, no git checkout)
+        env:
+          INPUT_TAG: ${{ inputs.tag }} # env 中转：inputs 内联展开有脚本注入面（评审锐鉴/幽明判例）
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
         run: |
           set -euo pipefail
           REPO="$GITHUB_REPOSITORY"
-          DRY="${{ inputs.dry_run }}"
-          TAG="${{ inputs.tag }}"
+          DRY="${INPUT_DRY_RUN}"
+          TAG="${INPUT_TAG}"
+          SKIP_BUILD="" # 幂等跳过标记（写 GITHUB_ENV 供后续步守卫；评审三方 P1 判例）
           if [ -n "$TAG" ]; then
             case "$TAG" in
               cli-v*) ;;
@@ -92,7 +96,14 @@ jobs:
                 ALREADY_FINALIZED=1
               fi
               rm -rf "$TMPD"
-              [ "$ALREADY_FINALIZED" = "1" ] && { echo "darwin pair already attached and manifest finalized — idempotent skip"; exit 0; }
+              # 幂等跳过（评审三方 P1 判例修正）：跳过须 job 级生效——exit 0 只能停
+              # 本 step，SKIP_BUILD 经 GITHUB_ENV 供后续各步 if 守卫；TAG/SHA/VERSION
+              # 无论跳过与否一律写齐，避免下游 unbound variable 假红
+              [ "$ALREADY_FINALIZED" = "1" ] && {
+                SKIP_BUILD=1
+                echo "darwin pair already attached and manifest finalized — idempotent skip (no rebuild, no re-upload)"
+                echo "NOTE: sync-cnb mirror was NOT re-triggered by this skip — dispatch sync-cnb.yml manually if the CNB side lags"
+              }
               true
             fi
           else
@@ -105,10 +116,13 @@ jobs:
             echo "TAG=${TAG}"
             echo "SHA=${SHA}"
             echo "VERSION=${VERSION}"
+            echo "SKIP_BUILD=${SKIP_BUILD}"
           } >> "$GITHUB_ENV"
+          [ "$SKIP_BUILD" = "1" ] && exit 0
           echo "resolved: TAG=${TAG:-<drill>} SHA=${SHA:0:12} VERSION=${VERSION}"
 
       - name: Download tag tarball (single-request, git-protocol bypass)
+        if: env.SKIP_BUILD != '1'
         run: |
           set -euo pipefail
           WORK="${RUNNER_TEMP}/darwin-build"
@@ -135,6 +149,7 @@ jobs:
           echo "tarball ok: ${GITHUB_REPOSITORY}@${SHA:0:12}"
 
       - name: Build darwin pair (x86_64 native + aarch64 cross)
+        if: env.SKIP_BUILD != '1'
         working-directory: ${{ env.WORK }}/src
         run: |
           set -euo pipefail
@@ -150,6 +165,7 @@ jobs:
           ls -la "${WORK}/dist"
 
       - name: Architecture self-check (payload file assertion)
+        if: env.SKIP_BUILD != '1'
         run: |
           set -euo pipefail
           # 经文件中转：macOS BSD tar 对 `tar -O | file -` 提前关管报 broken pipe
@@ -179,7 +195,7 @@ jobs:
           ls -la "${WORK}/dist"
 
       - name: Attach darwin pair to the Release
-        if: inputs.dry_run != true
+        if: inputs.dry_run != true && env.SKIP_BUILD != '1'
         run: |
           for tgz in "${WORK}"/dist/bsk-v*.tar.gz; do
             gh release upload "$TAG" "$tgz" --repo "$GITHUB_REPOSITORY" --clobber
@@ -189,6 +205,6 @@ jobs:
             -D "${WORK}/dist" --clobber --pattern 'bsk-v*'
 
       - name: Finalize manifest, mirror and verify (shared script)
-        if: inputs.dry_run != true
+        if: inputs.dry_run != true && env.SKIP_BUILD != '1'
         working-directory: ${{ env.WORK }}/src
         run: bash scripts/release-darwin-finalize.sh "$VERSION" "${WORK}/dist" "$GITHUB_REPOSITORY"
