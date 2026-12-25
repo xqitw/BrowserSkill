@@ -129,10 +129,22 @@ jobs:
           rm -rf "$WORK"
           mkdir -p "$WORK/src" "$WORK/dist"
           TARBALL="$WORK/src.tar.gz"
-          # codeload 单请求普通 HTTPS；--retry 每次都是独立 GET，成功率独立累计
-          # （git 智能协议多轮 TLS 交互挂一次即整体死，fork.3 判例）
-          curl -fSL --retry 5 --retry-delay 10 --connect-timeout 30 \
-            "https://codeload.github.com/${GITHUB_REPOSITORY}/tar.gz/${SHA}" -o "$TARBALL"
+          URL="https://codeload.github.com/${GITHUB_REPOSITORY}/tar.gz/${SHA}"
+          # 代理优先、直连兜底：代理地址由 runner 本机 .env 的 BSK_LAN_PROXY 承载
+          # （KEY=VALUE，runner 加载进每个 step 环境）——仓库不含内网拓扑，
+          # 地址变更只在虚机侧改；无该变量或代理失败自动回退纯直连（恶劣窗口
+          # ~26KB/s 但已实证可过，run 51747516573 判例；代理实测 ~2MB/s）
+          if [ -n "${BSK_LAN_PROXY:-}" ]; then
+            curl -fSL --retry 2 --retry-delay 5 --connect-timeout 15 \
+              -x "$BSK_LAN_PROXY" "$URL" -o "$TARBALL" \
+              && echo "tarball downloaded via LAN proxy" \
+              || { echo "::warning::LAN SOCKS5 proxy failed — falling back to direct connect"
+                   curl -fSL --retry 5 --retry-delay 10 --connect-timeout 30 "$URL" -o "$TARBALL"
+                   echo "tarball downloaded via direct connect"; }
+          else
+            curl -fSL --retry 5 --retry-delay 10 --connect-timeout 30 "$URL" -o "$TARBALL"
+            echo "tarball downloaded via direct connect (no proxy configured)"
+          fi
           tar -xzf "$TARBALL" -C "$WORK/src" --strip-components 1
           rm -f "$TARBALL"
           # 防混版本（manual.sh preflight 同款断言，tarball 版）；dry_run 无 tag
