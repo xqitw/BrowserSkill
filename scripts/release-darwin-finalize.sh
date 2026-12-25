@@ -62,26 +62,29 @@ echo "GH remote version.json verified byte-for-byte"
 
 echo "=== finalize 3/3: trigger CNB mirror and verify 5-platform manifests ==="
 gh workflow run sync-cnb.yml --repo "$REPO"
-echo "Sync CNB dispatched; polling both manifests (deadline 15 min)..."
+# 双轮询一律钉本 tag 的 per-tag URL 并断言 version 一致 + 非 partial（评审锐鉴/幽明
+# 判例：latest 通道对旧 tag 补挂/发版窗口易主会假绿或假红；CNB per-tag 路径为
+# /-/releases/download/{tag}/{filename}，判例 mirror-cnb.mjs）
+echo "Sync CNB dispatched; polling both per-tag manifests (deadline 15 min)..."
 GH_DEADLINE=$((SECONDS + 900))
 until
-  curl -fsSL "https://github.com/${REPO}/releases/latest/download/version.json" 2>/dev/null \
-    | python3 -c 'import json,sys; assert len(json.load(sys.stdin)["assets"]) == 5' 2>/dev/null
+  curl -fsSL "https://github.com/${REPO}/releases/download/${TAG}/version.json" 2>/dev/null \
+    | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["version"] == sys.argv[1] and len(d["assets"]) == 5 and not d.get("partial")' "$VERSION" 2>/dev/null
 do
-  [ $SECONDS -lt $GH_DEADLINE ] || { echo "::error::GH manifest not 5-platform within 15 min" >&2; exit 1; }
+  [ $SECONDS -lt $GH_DEADLINE ] || { echo "::error::GH manifest for ${TAG} not final (version match + 5-platform + non-partial) within 15 min" >&2; exit 1; }
   sleep 30
 done
-echo "GH latest manifest: 5 platforms ✓"
+echo "GH manifest for ${TAG}: 5 platforms, finalized ✓"
 CNB_DEADLINE=$((SECONDS + 900))
 until
-  curl -fsSL "https://cnb.cool/${REPO}/-/releases/latest/download/version.json" 2>/dev/null \
-    | python3 -c 'import json,sys; d=json.load(sys.stdin); assert len(d["assets"]) == 5 and not d.get("partial")' 2>/dev/null
+  curl -fsSL "https://cnb.cool/${REPO}/-/releases/download/${TAG}/version.json" 2>/dev/null \
+    | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["version"] == sys.argv[1] and len(d["assets"]) == 5 and not d.get("partial")' "$VERSION" 2>/dev/null
 do
   [ $SECONDS -lt $CNB_DEADLINE ] || {
-    echo "::error::CNB manifest not 5-platform within 15 min — check the Sync CNB run (dispatch a retry if needed)" >&2
+    echo "::error::CNB manifest for ${TAG} not final within 15 min — check the Sync CNB run (dispatch a retry if needed)" >&2
     exit 1
   }
   sleep 30
 done
-echo "CNB latest manifest: 5 platforms ✓"
+echo "CNB manifest for ${TAG}: 5 platforms, finalized ✓"
 echo "release ${TAG} fully published on both channels."
