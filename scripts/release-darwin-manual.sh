@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# darwin 双包手动构建补挂 SOP（2026-12-24 拍板：GitHub 免费 macOS 池随机回收
-# 长构建、self-hosted 家用网络 checkout 间歇死无代码解，darwin 包不进 CI，
-# 由本机（Mac-mini，arm64）构建后上传补挂；aarch64 原生 + x86_64 交叉）。
+# darwin 双包手动构建补挂 SOP（2026-12-24 拍板；2026-12-25 起改为「自动优先、
+# 失败人工兜底」的兜底腿：.github/workflows/release-darwin.yml 在 self-hosted
+# 自动出包，本脚本仅在其失败后或无法等待时由本机（Mac-mini，arm64）构建补挂；
+# aarch64 原生 + x86_64 交叉）。
 #
 # 前置：钉版 toolchain 已装（rust-toolchain.toml，rustup 自动装）、
 #       x86_64-apple-darwin target 已装（rustup target add x86_64-apple-darwin）、
@@ -10,12 +11,13 @@
 # 用法: scripts/release-darwin-manual.sh <version>   # 如 0.7.1-fork.4
 #
 # 发版时序：打 tag → CI 构建 linux×2 + win（Release Assets 自动挂 3 件 +
-# 首渲 3 平台 partial 清单）→ 本脚本补挂 darwin 双包并重渲 5 平台完整清单
-# → 自动触发 CNB 镜像并核验两侧清单均为 5 平台。
+# 首渲 3 平台 partial 清单）→ release-darwin.yml 自动腿出包转正（多数情况）
+# → 自动腿失败时本脚本补挂 darwin 双包。收尾（完整清单重渲、对账、回读校验、
+# 触发 CNB 镜像并核验 5 平台）走公共脚本 release-darwin-finalize.sh，口径单源。
 #
 # 防呆（fork.4 达标复审第三节）：0/4 段校验 HEAD==tag commit、工作树干净、
 # Cargo.toml 版本==入参——三关不过即拒，杜绝混版本资产集；清单对账前置到
-# 上传之前，上传后回读 GH 远端逐字节复核；结尾自动触发镜像并断言 5 平台。
+# 上传之前，上传后回读 GH 远端逐字节复核（均在公共收尾脚本内）。
 set -euo pipefail
 
 VERSION="${1:?version required, e.g. 0.7.1-fork.4}"
@@ -90,69 +92,11 @@ for tgz in "$DIST"/bsk-v*.tar.gz; do
   fi
 done
 
-reconcile() { # $1=manifest.json $2=dist — 5 平台断言 + 清单↔产物 sha256 逐条比对
-  python3 - "$1" "$2" <<'PY'
-import hashlib, json, os, sys
-manifest = json.load(open(sys.argv[1]))
-dist = sys.argv[2]
-assets = manifest.get("assets", {})
-assert len(assets) == 5, f"expected 5 platforms, got {sorted(assets)}"
-assert not manifest.get("partial"), "manifest still marked partial — full re-render required"
-for platform, entry in assets.items():
-    name = entry["url"].rsplit("/", 1)[-1]
-    actual = hashlib.sha256(open(os.path.join(dist, name), "rb").read()).hexdigest()
-    assert actual == entry["sha256"], f"{name}: {actual} != {entry['sha256']}"
-    print(f"  {platform}: {entry['sha256'][:16]}… ok")
-PY
-}
-
-echo "=== 3/4 attach to GH Release ${TAG} and re-render full manifest ==="
+echo "=== 3/4 attach to GH Release ${TAG} and finalize (shared script) ==="
 for tgz in "$DIST"/bsk-v*.tar.gz; do
   gh release upload "$TAG" "$tgz" --repo "$REPO" --clobber
 done
-# 聚齐 5 件（CI 已挂的 3 件拉回本地）后按完整平台集重渲清单——对账前置到
-# 上传之前（复审防呆：先把本地证据链闭环，再动远端）
+# 聚齐 5 件（CI 已挂的 3 件拉回本地）后交公共收尾脚本：完整清单重渲、对账断言、
+# 挂清单、GH 远端逐字节回读校验、触发 CNB 镜像并核验双通道 5 平台（口径单源）
 gh release download "$TAG" --repo "$REPO" -D "$DIST" --clobber --pattern 'bsk-v*'
-node scripts/render-version-json.mjs \
-  --version "$VERSION" --repo "$REPO" \
-  --server-url https://github.com \
-  --branch main \
-  --dist "$DIST" --out "$DIST/version.json"
-reconcile "$DIST/version.json" "$DIST"
-gh release upload "$TAG" "$DIST/version.json" --repo "$REPO" --clobber
-
-# 上传后回读 GH 远端逐字节复核（本地文件 ≠ 远端实际内容）
-GH_BACK="$WORK/gh-remote"
-mkdir -p "$GH_BACK"
-gh release download "$TAG" --repo "$REPO" -D "$GH_BACK" --clobber --pattern 'version.json'
-cmp "$DIST/version.json" "$GH_BACK/version.json" || {
-  echo "::error::GH remote version.json differs from the local render — re-upload and re-check" >&2
-  exit 1
-}
-echo "GH remote version.json verified byte-for-byte"
-
-echo "=== 4/4 trigger CNB mirror and verify 5-platform manifests ==="
-gh workflow run sync-cnb.yml --repo "$REPO"
-echo "Sync CNB dispatched; polling both manifests (deadline 15 min)..."
-GH_DEADLINE=$((SECONDS + 900))
-until
-  curl -fsSL "https://github.com/${REPO}/releases/latest/download/version.json" 2>/dev/null \
-    | python3 -c 'import json,sys; assert len(json.load(sys.stdin)["assets"]) == 5' 2>/dev/null
-do
-  [ $SECONDS -lt $GH_DEADLINE ] || { echo "::error::GH manifest not 5-platform within 15 min" >&2; exit 1; }
-  sleep 30
-done
-echo "GH latest manifest: 5 platforms ✓"
-CNB_DEADLINE=$((SECONDS + 900))
-until
-  curl -fsSL "https://cnb.cool/${REPO}/-/releases/latest/download/version.json" 2>/dev/null \
-    | python3 -c 'import json,sys; d=json.load(sys.stdin); assert len(d["assets"]) == 5 and not d.get("partial")' 2>/dev/null
-do
-  [ $SECONDS -lt $CNB_DEADLINE ] || {
-    echo "::error::CNB manifest not 5-platform within 15 min — check the Sync CNB run (dispatch a retry if needed)" >&2
-    exit 1
-  }
-  sleep 30
-done
-echo "CNB latest manifest: 5 platforms ✓"
-echo "release ${TAG} fully published on both channels."
+bash scripts/release-darwin-finalize.sh "$VERSION" "$DIST" "$REPO"

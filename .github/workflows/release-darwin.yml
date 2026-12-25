@@ -1,0 +1,188 @@
+name: Release Darwin
+
+# Fork: darwin 自动腿（2026-12-25 拍板「自动优先、失败人工兜底」）。由 Release Assets
+# 挂完 3 平台 partial 清单后显式 dispatch 触发（带 tag 参数——workflow_run 嵌套
+# 反推源 run 有歧义，显式传参与 manual.sh 的 sync-cnb dispatch 同构判例）；
+# self-hosted（家庭 Mac 虚机 jianghudeMac-Pro）构建 darwin 双包（x86_64 原生 +
+# aarch64 交叉）挂 GH Release，经公共脚本 scripts/release-darwin-finalize.sh
+# 转正 5 平台完整清单并触发 CNB 镜像核验。
+# checkout 家用网络对 git 协议间歇死（fork.3 四轮实测 SSL connection timeout /
+# Empty reply，HTTP/1.1 强制 + 5 次重试均只部分救），故弃 actions/checkout，改
+# codeload tag tarball 单请求下载——每次 curl --retry 都是独立 GET，与同宽带
+# 普通 HTTPS 单请求实测稳定的 Mac-mini 手动链同侧。
+# 失败时 Release 保持 3 平台 partial 清单，人工兜底 SOP：
+#   scripts/release-darwin-manual.sh <version>
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'cli-v* tag to build (e.g. cli-v0.7.1-fork.4); empty + dry_run=true drills on main HEAD'
+        required: false
+        type: string
+      dry_run:
+        description: 'Build + architecture self-check only; never touches the Release'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write # gh release upload / download
+  actions: write # finalize: gh workflow run sync-cnb.yml
+
+concurrency:
+  group: release-darwin # 单 runner 串行：rustup 并发竞态判例（fork.2 / PR #49）
+  cancel-in-progress: false
+
+jobs:
+  build-darwin:
+    runs-on: self-hosted
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      # 节点判例：CI 任务非交互 PATH 不含 /usr/local/{bin,cargo/bin}，显式补齐
+      PATH: /usr/local/cargo/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
+    steps:
+      - name: Toolchain presence check
+        run: |
+          set -euo pipefail
+          for tool in gh node python3 curl file tar rustup cargo; do
+            command -v "$tool" >/dev/null 2>&1 \
+              || { echo "::error::runner VM missing '$tool' — install it on the self-hosted host first" >&2; exit 1; }
+          done
+          gh --version | head -1
+          node --version
+          python3 --version
+          rustup target list --installed
+
+      - name: Resolve tag / sha / version (API preflight, no git checkout)
+        run: |
+          set -euo pipefail
+          REPO="$GITHUB_REPOSITORY"
+          DRY="${{ inputs.dry_run }}"
+          TAG="${{ inputs.tag }}"
+          if [ -n "$TAG" ]; then
+            case "$TAG" in
+              cli-v*) ;;
+              *) echo "::error::tag must match cli-v*, got '${TAG}'" >&2; exit 1 ;;
+            esac
+            VERSION="${TAG#cli-v}"
+            # annotated tag 解一层引用（fork.3 P0-10 判例家族：tag 必须解到实构建 commit）
+            OBJ_TYPE="$(gh api "repos/${REPO}/git/ref/tags/${TAG}" --jq '.object.type')"
+            SHA="$(gh api "repos/${REPO}/git/ref/tags/${TAG}" --jq '.object.sha')"
+            [ "$OBJ_TYPE" = "tag" ] && SHA="$(gh api "repos/${REPO}/git/tags/${SHA}" --jq '.object.sha')"
+            if [ "$DRY" != "true" ]; then
+              # Release 状态校验：3 件 CI 产物 + partial 清单必须在位（Release Assets
+              # 已完成的证据），tag↔Release 版本一致（防错位资产集）
+              ASSETS="$(gh release view "$TAG" --repo "$REPO" --json assets --jq '[.assets[].name] | join("\n")')"
+              for f in "bsk-v${VERSION}-x86_64-unknown-linux-musl.tar.gz" \
+                       "bsk-v${VERSION}-aarch64-unknown-linux-musl.tar.gz" \
+                       "bsk-v${VERSION}-x86_64-pc-windows-msvc.zip" \
+                       version.json; do
+                grep -qx "$f" <<<"$ASSETS" || { echo "::error::Release ${TAG} missing '${f}' — Release Assets not complete for this tag" >&2; exit 1; }
+              done
+              TMPD="$(mktemp -d)"
+              gh release download "$TAG" --repo "$REPO" -p version.json -D "$TMPD" --clobber
+              VJSON_VERSION="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$TMPD/version.json")"
+              [ "$VJSON_VERSION" = "$VERSION" ] || { echo "::error::Release ${TAG} version.json says '${VJSON_VERSION}' — tag/Release mismatch" >&2; exit 1; }
+              # 幂等：darwin 双包已齐且清单已转正 → 绿色跳过（防 dispatch 重放重复构建）
+              ALREADY_FINALIZED=0
+              if grep -qx "bsk-v${VERSION}-aarch64-apple-darwin.tar.gz" <<<"$ASSETS" \
+                && grep -qx "bsk-v${VERSION}-x86_64-apple-darwin.tar.gz" <<<"$ASSETS" \
+                && ! python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get("partial") else 1)' "$TMPD/version.json"; then
+                ALREADY_FINALIZED=1
+              fi
+              rm -rf "$TMPD"
+              [ "$ALREADY_FINALIZED" = "1" ] && { echo "darwin pair already attached and manifest finalized — idempotent skip"; exit 0; }
+              true
+            fi
+          else
+            [ "$DRY" = "true" ] || { echo "::error::tag input required unless dry_run=true" >&2; exit 1; }
+            SHA="$(gh api "repos/${REPO}/commits/main" --jq '.sha')"
+            VERSION="dryrun-${SHA:0:12}"
+            TAG=""
+          fi
+          {
+            echo "TAG=${TAG}"
+            echo "SHA=${SHA}"
+            echo "VERSION=${VERSION}"
+          } >> "$GITHUB_ENV"
+          echo "resolved: TAG=${TAG:-<drill>} SHA=${SHA:0:12} VERSION=${VERSION}"
+
+      - name: Download tag tarball (single-request, git-protocol bypass)
+        run: |
+          set -euo pipefail
+          WORK="${RUNNER_TEMP}/darwin-build"
+          rm -rf "$WORK"
+          mkdir -p "$WORK/src" "$WORK/dist"
+          TARBALL="$WORK/src.tar.gz"
+          # codeload 单请求普通 HTTPS；--retry 每次都是独立 GET，成功率独立累计
+          # （git 智能协议多轮 TLS 交互挂一次即整体死，fork.3 判例）
+          curl -fSL --retry 5 --retry-delay 10 --connect-timeout 30 \
+            "https://codeload.github.com/${GITHUB_REPOSITORY}/tar.gz/${SHA}" -o "$TARBALL"
+          tar -xzf "$TARBALL" -C "$WORK/src" --strip-components 1
+          rm -f "$TARBALL"
+          # 防混版本（manual.sh preflight 同款断言，tarball 版）
+          CARGO_VERSION="$(grep '^version' "$WORK/src/Cargo.toml" | head -1 | sed 's/.*"\(.*\)".*/\1/')"
+          [ "$CARGO_VERSION" = "$VERSION" ] \
+            || { echo "::error::tarball Cargo.toml version (${CARGO_VERSION}) != ${VERSION} — tarball/tag mismatch" >&2; exit 1; }
+          echo "WORK=$WORK" >> "$GITHUB_ENV"
+          echo "tarball ok: ${GITHUB_REPOSITORY}@${SHA:0:12}"
+
+      - name: Build darwin pair (x86_64 native + aarch64 cross)
+        working-directory: ${{ env.WORK }}/src
+        run: |
+          set -euo pipefail
+          # 持久 target 缓存：首跑全量，后续发版增量分钟级（虚机 18 核）
+          export CARGO_TARGET_DIR="$HOME/bsk-darwin-target"
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          cargo build --release --locked -p bsk --target x86_64-apple-darwin
+          cargo build --release --locked -p bsk --target aarch64-apple-darwin
+          for t in x86_64-apple-darwin aarch64-apple-darwin; do
+            tar -czf "${WORK}/dist/bsk-v${VERSION}-${t}.tar.gz" \
+              -C "${CARGO_TARGET_DIR}/${t}/release" bsk
+          done
+          ls -la "${WORK}/dist"
+
+      - name: Architecture self-check (payload file assertion)
+        run: |
+          set -euo pipefail
+          # 经文件中转：macOS BSD tar 对 `tar -O | file -` 提前关管报 broken pipe
+          # （pipefail 下即红，fork.4 首跑判例）；x86 断言兼容 x86-64/x86_64 两种拼写
+          CHECKBIN="${RUNNER_TEMP}/bsk-arch-check"
+          for tgz in "${WORK}"/dist/bsk-v*.tar.gz; do
+            case "$tgz" in
+              *aarch64*) WANT='(arm64|aarch64)' ;;
+              *x86_64*) WANT='x86[-_]64' ;;
+              *) echo "::error::unexpected archive name: $tgz" >&2; exit 1 ;;
+            esac
+            tar -xzf "$tgz" -O bsk > "$CHECKBIN"
+            GOT="$(file "$CHECKBIN")"
+            echo "$(basename "$tgz") → $GOT"
+            echo "$GOT" | grep -qE "$WANT" || { echo "::error::$tgz payload architecture mismatch" >&2; exit 1; }
+            if [[ "$tgz" == *x86_64* ]] && echo "$GOT" | grep -qE 'arm64|aarch64'; then
+              echo "::error::$tgz payload is ARM, expected x86-64" >&2
+              exit 1
+            fi
+          done
+
+      - name: Dry-run drill summary (no publish)
+        if: inputs.dry_run == true
+        run: |
+          echo "dry_run: tarball download + dual-target build + arch self-check all green."
+          echo "Publish/finalize skipped by design — drill complete."
+          ls -la "${WORK}/dist"
+
+      - name: Attach darwin pair to the Release
+        if: inputs.dry_run != true
+        run: |
+          for tgz in "${WORK}"/dist/bsk-v*.tar.gz; do
+            gh release upload "$TAG" "$tgz" --repo "$GITHUB_REPOSITORY" --clobber
+          done
+          # 聚齐 5 件（CI 已挂的 3 件拉回本地）供公共收尾脚本重渲完整清单
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
+            -D "${WORK}/dist" --clobber --pattern 'bsk-v*'
+
+      - name: Finalize manifest, mirror and verify (shared script)
+        if: inputs.dry_run != true
+        working-directory: ${{ env.WORK }}/src
+        run: bash scripts/release-darwin-finalize.sh "$VERSION" "${WORK}/dist" "$GITHUB_REPOSITORY"

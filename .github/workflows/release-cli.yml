@@ -73,10 +73,11 @@ jobs:
       matrix:
         include:
           # Fork: darwin 双包不进 CI——GitHub 免费 macOS 池随机回收长构建
-          # （fork.3 四轮实测）、self-hosted 家用网络 checkout 间歇死（HTTP/1.1
-          # 与 5 次重试均只部分救，2026-12-24 收官轮双腿全灭），且免费资源
-          # 社区普遍吃紧。darwin 双包走 scripts/release-darwin-manual.sh 在
-          # Mac-mini 手动构建补挂（2026-12-24 拍板），CI 恒构建 linux×2+win。
+          # （fork.3 四轮实测）、git 协议 checkout 家用网络间歇死，且免费资源
+          # 社区普遍吃紧。darwin 双包由 release-darwin.yml 自动腿在 self-hosted
+          # 出包（2026-12-25 拍板「自动优先、失败人工兜底」，tarball 绕开 git
+          # 协议死点），失败时 scripts/release-darwin-manual.sh 人工兜底，
+          # CI 恒构建 linux×2+win。
           # Pin to ubuntu-24.04: ubuntu-latest (ubuntu-26.04) enables the
           # amd64v3 APT variant whose GCC 15 and musl-dev default to
           # -march=x86-64-v3 (AVX2/BMI2), breaking pre-Haswell x86-64 CPUs.
