@@ -21,7 +21,7 @@ Repository guide for coding agents working on **BrowserSkill** (`bsk`).
 
 ## 3. Protocol, Codegen & Cross-Layer Sync
 
-- `crates/bsk-protocol` is the wire contract SSOT (`PROTOCOL_VERSION = "2.0"`, `MIN_COMPATIBLE_PROTOCOL = "2.0"`).
+- `crates/bsk-protocol` is the wire contract SSOT (`PROTOCOL_VERSION = "2.1"` in `crates/bsk-protocol/src/catalog.rs`, `MIN_COMPATIBLE_PROTOCOL = "2.0"`).
 - After any change in `crates/bsk-protocol`, **always run**:
   ```sh
   pnpm protocol:generate   # runs: node scripts/protocol.mjs
