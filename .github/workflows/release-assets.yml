@@ -4,9 +4,10 @@ name: Release Assets
 # Mac 公证后挂 Release）——fork 无内部签名/公证服务，Publish CLI 已移除自动触发
 # （文件仅存上游对齐锚点）。本 workflow 接管收尾：直接用无签名产物挂 GH Release
 # （Win SmartScreen / Mac Gatekeeper 提示属预期）。
-# 产物契约对齐上游发版脚本形态（签名链脚本已移除；darwin 双包手动补挂，
-# CI 只构建 linux×2 + win）：2×tar.gz + 1×zip + version.json（首渲 3 平台
-# partial 清单），集合强校验。
+# 产物契约对齐上游发版脚本形态（签名链脚本已移除；darwin 双包由
+# release-darwin.yml 自动腿在 self-hosted 出包，失败时人工兜底
+# scripts/release-darwin-manual.sh，CI 只构建 linux×2 + win）：
+# 2×tar.gz + 1×zip + version.json（首渲 3 平台 partial 清单），集合强校验。
 on:
   workflow_run:
     workflows: [Release CLI]
@@ -19,7 +20,7 @@ on:
         type: string
 
 permissions:
-  actions: read
+  actions: write # dispatch release-darwin.yml 自动腿
   contents: write
 
 concurrency:
@@ -75,8 +76,8 @@ jobs:
           mkdir -p dist
           gh run download "$SOURCE_RUN_ID" --repo "$GITHUB_REPOSITORY" -D artifacts
           # linux musl 双包构建 job 已打好最终 tar.gz，直接收（darwin 双包不进
-          # CI——由 scripts/release-darwin-manual.sh 在 Mac-mini 手动构建后补挂
-          # GH Release 并重渲 version.json，见该脚本头注释）
+          # CI——由 release-darwin.yml 自动腿在 self-hosted 构建补挂，失败时走
+          # scripts/release-darwin-manual.sh 人工兜底，见文末 dispatch 步）
           find artifacts -name 'bsk-v*.tar.gz' -type f -exec cp {} dist/ \;
           # Windows：unsigned exe（跳过签名请求文件）打包 zip
           EXE="$(find artifacts -name 'bsk.exe' -type f | head -n 1)"
@@ -117,9 +118,9 @@ jobs:
       - name: Render version.json (install.sh default-path manifest)
         run: |
           # install.sh 默认路径从 releases/latest/download/version.json 拉清单，缺它装不上。
-          # --allow-missing --partial：darwin 双包尚未补挂（手动 SOP），首渲只含
-          # CI 已构建平台并打 partial 中间态标记；release-darwin-manual.sh 补挂后
-          # 重渲不带 --partial，清单转正为 5 平台完整态。
+          # --allow-missing --partial：darwin 双包尚未出包（release-darwin.yml 自动腿
+          # 随后触发），首渲只含 CI 已构建平台并打 partial 中间态标记；自动腿或
+          # 人工兜底（release-darwin-manual.sh）补挂后重渲不带 --partial，清单转正。
           node scripts/render-version-json.mjs \
             --version "$VERSION" --repo "$GITHUB_REPOSITORY" \
             --server-url "$GITHUB_SERVER_URL" \
@@ -141,3 +142,15 @@ jobs:
                  --title "bsk ${VERSION}" --generate-notes "${EXTRA[@]}"
           gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
           echo "CLI release ${TAG} ready: $(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url --jq '.url')"
+
+      - name: Dispatch darwin auto-leg
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # darwin 自动腿（2026-12-25 拍板「自动优先、失败人工兜底」）：partial 清单
+          # 挂完后显式 dispatch 并带 tag 参数（workflow_run 嵌套反推源 run 有歧义，
+          # 显式传参与本文件上方「tag↔commit 绑定」防错位精神一致）。dispatch 失败
+          # 即红——partial 窗口必须有可见信号，静默丢失不可接受；dispatch 成功而
+          # 自动腿本身失败时，release-darwin run 独立红 + 邮件通知。人工兜底 SOP：
+          # scripts/release-darwin-manual.sh <version>
+          gh workflow run release-darwin.yml --repo "$GITHUB_REPOSITORY" -f tag="$TAG"

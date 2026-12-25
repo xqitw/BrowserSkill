@@ -34,9 +34,9 @@ const { values } = parseArgs({
     branch: { type: "string", default: "main" },
     dist: { type: "string" },
     out: { type: "string" },
-    // darwin 双包手动补挂（release-darwin-manual.sh）模式下首渲允许平台缺失：
-    // 缺失平台不出现在 assets（bsk update 对无条目平台报不可用），补挂后重渲
-    // 覆盖为完整清单。默认仍严格全平台强校验。
+    // darwin 双包后置补挂（release-darwin.yml 自动腿 / release-darwin-manual.sh
+    // 人工兜底）模式下首渲允许平台缺失：缺失平台不出现在 assets（bsk update 对
+    // 无条目平台报不可用），补挂后重渲覆盖为完整清单。默认仍严格全平台强校验。
     "allow-missing": { type: "boolean", default: false },
     // 首渲中间态标记（与 --allow-missing 搭配）：partial:true 让清单消费方
     // 可识别「补挂未完成」；SOP 重渲后不带该开关，标记自然消失。
