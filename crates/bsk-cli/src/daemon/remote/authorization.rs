@@ -141,12 +141,14 @@ fn hash(token: &str) -> String {
 /// Persist in the oldest format that can express the state: a store holding
 /// no rebind pairings round-trips as a version-1 snapshot, so pre-rebind
 /// daemons keep reading it and a rollback stays possible. The version-2
-/// shape (structured pairings) is only written once a rebind link exists.
+/// shape (structured pairings) is only written while a rebind link is still
+/// live: an expired link can never be consumed, so it must not pin the
+/// snapshot at version 2.
 fn snapshot_value(state: &State) -> serde_json::Value {
     if state
         .pairings
         .values()
-        .all(|pairing| pairing.rebind_to.is_none())
+        .all(|pairing| pairing.rebind_to.is_none() || pairing.expires_at <= now())
     {
         return serde_json::json!({
             "version": 1,
@@ -781,6 +783,40 @@ mod tests {
         let rebind_credential = link.rsplit_once('#').unwrap().1.to_owned();
         store
             .exchange(&rebind_credential, request("pair", &token()))
+            .unwrap();
+        assert_eq!(version_of(), 1);
+    }
+
+    #[test]
+    fn expired_rebind_links_stop_pinning_the_snapshot_at_version2() {
+        let (_home, store) = setup();
+        let version_of = || {
+            serde_json::from_slice::<serde_json::Value>(&fs::read(&store.path).unwrap()).unwrap()
+                ["version"]
+                .as_u64()
+                .unwrap()
+        };
+        let credential = token();
+        let grant = store
+            .exchange(&pairing(&store), request("pair", &credential))
+            .unwrap();
+        let link = store.pair(Some(&grant.device_id)).unwrap();
+        assert_eq!(version_of(), 2);
+        // The link is abandoned: its TTL lapses without being consumed.
+        let link_hash = hash(link.rsplit_once('#').unwrap().1);
+        store
+            .transaction(true, |state| {
+                state.pairings.get_mut(&link_hash).unwrap().expires_at = now() - 1;
+                Ok(())
+            })
+            .unwrap();
+        // An expired link can never be consumed, so the very write that aged
+        // it out must already downgrade the snapshot for pre-rebind daemons.
+        assert_eq!(version_of(), 1);
+        // Later writes (renew) keep the store in the readable version-1 shape.
+        let renewed = token();
+        store
+            .exchange(&credential, request("renew", &renewed))
             .unwrap();
         assert_eq!(version_of(), 1);
     }
