@@ -20,6 +20,19 @@ CLI 和扩展可以分别发布，能否连接由协议兼容性决定。更新�
 - 修复扩展 `WSTransport` 鉴权退避期间的重连处理（`apps/extension/src/transport/ws-transport.ts`）：改用单调时钟（`performance.now()`，不可用时回退至 `Date.now()`）计算 `authBackoffUntil`，避免系统时钟回调后持续以 `local_auth_backoff` 拒绝重连；在定时器提前唤醒时重新按剩余退避时间调度重连；调用 `resetAuthenticationBackoff()` 时取消并缩短未到期的长退避定时器，且在显式断开后不重新触发重连（#843）。
 - 修复 `bsk view` 与 MCP `bsk_inspect(action="view")` 在保存的观察文件缺失、不可读或格式错误时误报为守护进程故障（提示 `is the daemon running?`，退出码 2）的问题——即便 `bsk view` 从不连接守护进程。文件与格式错误现在使用调用方侧的 `local_file_error` 契约（退出码 1；文件缺失为 `not_found`，其余为 `invalid_params`）并给出指向保存文件的提示；空的 `--find` 按 `invalid_params` 拒绝。
 - 将 `bsk navigate` 缺少 URL 的情况报告为参数错误（#684）。
+## [0.7.1-fork.5] - 2026-12-25
+
+基于上游 0.7.1 的 fork 独立发版。交付 darwin 自动构建腿（自动优先、人工兜底）及其三评审整改，以及自托管 runner 的代理加速下载。
+
+### 变更
+- darwin 双包回归 CI：新增自托管自动腿（`release-darwin.yml`）——Release Assets 挂完 3 平台 `partial` 清单后带 tag dispatch 该腿；自动腿在家庭 Mac runner 上构建 x86_64 原生 + aarch64 交叉双包、挂 GH Release、重渲 5 平台完整清单并核验 GitHub 与 CNB 双通道 per-tag 清单。任一环节失败则保持 `partial` 清单，人工兜底 SOP（`scripts/release-darwin-manual.sh`）原样可用——最坏情况不劣于纯手动流水线。
+- 自动腿 tarball 下载代理优先（恶劣网络窗口 ~2 MB/s 对 ~26 KB/s）、直连兜底；代理地址由 runner 本机 `.env` 的 `BSK_LAN_PROXY` 承载，仓库内零硬编码。
+
+### 修复
+- darwin 自动腿的幂等跳过改为 `SKIP_BUILD` 标记 + 逐步守卫短路整个 job——此前 `exit 0` 只结束单个 step，对已转正 Release 的重放 dispatch 会死于 `unbound variable` 且报错误导；实测重放现约 1 分钟绿色跳过。
+- finalize 清单轮询改钉 per-tag URL 并断言 version 一致与非 partial，不再打 `releases/latest`（过期的 `latest` 可能对旧链假绿或对新链假红）。
+- darwin job 超时从 60 分钟提至 90 分钟，覆盖冷缓存首跑构建加两段 15 分钟收尾轮询。
+
 ## [0.7.1-fork.4] - 2026-12-24
 
 基于上游 0.7.1 的 fork 发版。交付 fork.3 评审与复审的全部整改（供应链守卫、发版链加固、诊断修复）；相对 fork.3 无新增自动化功能。

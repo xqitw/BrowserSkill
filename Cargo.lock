@@ -134,7 +134,7 @@ dependencies = [
 
 [[package]]
 name = "bsk"
-version = "0.7.1-fork.4"
+version = "0.7.1-fork.5"
 dependencies = [
  "anyhow",
  "base64",
@@ -179,7 +179,7 @@ dependencies = [
 
 [[package]]
 name = "bsk-protocol"
-version = "0.7.1-fork.4"
+version = "0.7.1-fork.5"
 dependencies = [
  "base64",
  "hmac",

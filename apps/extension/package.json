@@ -1,6 +1,6 @@
 {
   "name": "@browser-skill/extension",
-  "version": "0.7.1-fork.4",
+  "version": "0.7.1-fork.5",
   "private": true,
   "type": "module",
   "scripts": {

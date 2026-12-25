@@ -24,6 +24,21 @@ determines which versions can connect.
 - Fixed extension `WSTransport` authentication-backoff reconnect handling (`apps/extension/src/transport/ws-transport.ts`): track `authBackoffUntil` with a monotonic clock (`performance.now()`, with `Date.now()` fallback) so backward wall-clock shifts cannot keep rejecting reconnect attempts with `local_auth_backoff`, re-arm the reconnect timer if it wakes before backoff expires, and shorten a pending auth-backoff timer when `resetAuthenticationBackoff()` is called on an active transport without re-arming after an explicit disconnect (#843).
 - Fixed `bsk view` and MCP `bsk_inspect(action="view")` reporting a missing, unreadable, or malformed saved observation file as a daemon failure (`is the daemon running?`, exit code 2) even though `bsk view` never contacts the daemon. File and format failures now use the caller-side `local_file_error` contract (exit code 1, `not_found` for a missing file, `invalid_params` otherwise) with a hint pointing at the saved file, and an empty `--find` is rejected as `invalid_params`.
 - Report a missing URL in `bsk navigate` as an invalid argument (#684).
+## [0.7.1-fork.5] - 2026-12-25
+
+Fork-only release on top of upstream 0.7.1. Ships the darwin auto-build leg
+(automatic-first with manual fallback), its three-reviewer remediation, and
+proxy-accelerated tarball download for the self-hosted runner.
+
+### Changed
+- The darwin pair is back in CI as a self-hosted auto leg (`release-darwin.yml`): Release Assets dispatches it with the tag after mounting the 3-platform `partial` manifest; the leg builds x86_64 native + aarch64 cross on the home Mac runner, attaches both tarballs, re-renders the 5-platform manifest, and verifies the per-tag manifest on both the GitHub and CNB channels. Any failure keeps the `partial` manifest and the manual SOP (`scripts/release-darwin-manual.sh`) remains the fallback — worst case is no worse than the manual-only pipeline.
+- The auto-leg tarball download prefers the LAN SOCKS5 proxy (~2 MB/s vs ~26 KB/s on bad network windows) and falls back to direct connect; the proxy address is carried by the runner-local `.env` key `BSK_LAN_PROXY`, never hard-coded in the repository.
+
+### Fixed
+- The idempotent skip of the darwin auto leg now short-circuits the whole job via a `SKIP_BUILD` flag and per-step guards — previously the `exit 0` only ended one step and a re-dispatch on a finalized release died on `unbound variable` with a misleading error; a verified re-dispatch now skips in about a minute.
+- The finalize manifest poll pins the per-tag URL with version/partial assertions instead of `releases/latest` (a stale `latest` could pass green against an older chain or hang red against a partial one).
+- The darwin job timeout is raised to 90 minutes to cover a cold-cache first build plus both 15-minute finalize polls.
+
 ## [0.7.1-fork.4] - 2026-12-24
 
 Fork-only release on top of upstream 0.7.1. Ships the fork.3 review and
