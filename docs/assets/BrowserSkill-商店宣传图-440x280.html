@@ -6,7 +6,11 @@
 <style>
   /* ============================================================
      BrowserSkill Chrome Web Store 小型宣传图（small promo tile）
-     画布固定 440×280，导出 PNG 用（无头 Chrome 截图，@2x 渲染后 sips 缩回）
+     画布固定 440×280，导出 PNG 用；复渲染（@2x 截图后 sips 缩回）：
+       "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --disable-gpu --hide-scrollbars \
+         --force-device-scale-factor=2 --window-size=440,280 --screenshot=tile2x.png \
+         "file://$PWD/docs/assets/BrowserSkill-商店宣传图-440x280.html"
+       sips -z 280 440 tile2x.png --out "BrowserSkill-商店宣传图-440x280.png"
      视觉语言与介绍图（BrowserSkill-商店介绍图-1280x800.html）同源：
      品牌蓝 / 词标 / 字体栈取自介绍图 token；底色取 logo 砖深空蓝家族
      ============================================================ */

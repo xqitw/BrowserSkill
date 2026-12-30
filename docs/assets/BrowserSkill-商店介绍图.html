@@ -6,8 +6,12 @@
 <style>
   /* ============================================================
      BrowserSkill Chrome Web Store 介绍图
-     画布固定 1280×800，导出 PNG 用（无头 Chrome 截图，@2x 渲染）
-     版本号 / 实例 ID 等示例值集中在 :root 变量与 .meta 区，改后重渲染即可
+     画布固定 1280×800，导出 PNG 用；复渲染（@2x 截图后 sips 缩回）：
+       "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --disable-gpu --hide-scrollbars \
+         --force-device-scale-factor=2 --window-size=1280,800 --screenshot=render2x.png \
+         "file://$PWD/docs/assets/BrowserSkill-商店介绍图.html"
+       sips -z 800 1280 render2x.png --out "BrowserSkill-商店介绍图-1280x800.png"
+     页脚版本占位 x.y.z 与实例 ID 假值在 .pop-meta 区，改后按上行命令重渲染
      ============================================================ */
   :root {
     --brand:        #4D8DFF;   /* 品牌橙（标题 Skill、光晕） */
