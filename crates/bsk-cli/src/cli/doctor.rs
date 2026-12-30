@@ -28,9 +28,9 @@ use crate::daemon::state::PROTOCOL_VERSION;
 const EXTENSION_STORE_URL: &str =
     "https://chromewebstore.google.com/detail/gioaejdegoglfckapedmlckghpdjgbbe";
 
-/// Edge Add-ons build is manually published (store ID pending); until it is
-/// listed, point Edge users at the GitHub Releases zips.
-const EXTENSION_STORE_URL_EDGE: &str = "https://github.com/xqitw/BrowserSkill/releases";
+/// Edge Add-ons listing for the fork (pbnmojgopkgkkbgnendalgnlgenhggmi; live
+/// on the store, versions are published manually after each release).
+const EXTENSION_STORE_URL_EDGE: &str = "https://microsoftedge.microsoft.com/addons/detail/browserskill/pbnmojgopkgkkbgnendalgnlgenhggmi";
 
 /// Store listings highlighted in repair hints, in the order they appear.
 const EXTENSION_STORE_URLS: [&str; 2] = [EXTENSION_STORE_URL, EXTENSION_STORE_URL_EDGE];
