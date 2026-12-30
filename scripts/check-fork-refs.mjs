@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 const repoRoot = fileURLToPath(new URL("../", import.meta.url));
 const UPSTREAM = "Tencent/BrowserSkill";
 const UPSTREAM_CWS_ID = "hhcmgoofomhgciiibhipgmgkgnoenaoi";
+const UPSTREAM_EDGE_ID = "emacgiaaaiojkkpkddmmdfhmokgmnikg";
 
 const exactFiles = [
   "README.md",
@@ -59,8 +60,12 @@ for (const rel of targets) {
     !text.includes(UPSTREAM_CWS_ID),
     `${rel} must not reference the upstream CWS extension id ${UPSTREAM_CWS_ID}: its listing ships no fork patches`,
   );
+  assert(
+    !text.includes(UPSTREAM_EDGE_ID),
+    `${rel} must not reference the upstream Edge Add-ons id ${UPSTREAM_EDGE_ID}: its listing ships no fork patches`,
+  );
   checked += 1;
 }
 console.log(
-  `fork reference guard passed: ${checked} files clean of ${UPSTREAM} and ${UPSTREAM_CWS_ID}`,
+  `fork reference guard passed: ${checked} files clean of ${UPSTREAM}, ${UPSTREAM_CWS_ID} and ${UPSTREAM_EDGE_ID}`,
 );
