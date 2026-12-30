@@ -48,4 +48,12 @@ jobs:
             echo "::error::CNB build/start failed (HTTP ${HTTP_CODE})" >&2
             exit 1
           fi
+          # dto.BuildResult.success=false 表示「未触发成功」（复审建议 1）：
+          # 只判 HTTP 200 会把这类静默丢失，滞后至多 24h 由 cron 兜底——判红。
+          TRIGGERED="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("success", False))' /tmp/cnb-start.json)"
+          [ "$TRIGGERED" = "True" ] || {
+            cat /tmp/cnb-start.json >&2
+            echo "::error::CNB build/start responded success=false — pipeline not triggered" >&2
+            exit 1
+          }
           echo "CNB pipeline triggered: $(cat /tmp/cnb-start.json)"

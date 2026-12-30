@@ -43,6 +43,12 @@ main:
   api_trigger:
     - name: mirror-from-github
       <<: *mirror
+  # 分支详情页「手动同步镜像」按钮的人工应急入口（.cnb/web_trigger.yml）：
+  # 平台契约按钮仅可触发 web_trigger_* 事件，与 api_trigger（程序化通知）
+  # 分属两个事件键、跑同一 mirror
+  web_trigger_sync_mirror:
+    - name: mirror-from-github
+      <<: *mirror
   "crontab: 17 3 * * *":
     - name: scheduled-mirror-from-github
       <<: *mirror
