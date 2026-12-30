@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-zcode-design>
+<head>
+<meta charset="UTF-8">
+<title>BrowserSkill 商店宣传图 440×280</title>
+<style>
+  /* ============================================================
+     BrowserSkill Chrome Web Store 小型宣传图（small promo tile）
+     画布固定 440×280，导出 PNG 用（无头 Chrome 截图，@2x 渲染后 sips 缩回）
+     视觉语言与介绍图（BrowserSkill-商店介绍图-1280x800.html）同源：
+     品牌蓝 / 词标 / 字体栈取自介绍图 token；底色取 logo 砖深空蓝家族
+     ============================================================ */
+  :root {
+    --brand:      #4D8DFF;   /* 品牌蓝（同介绍图 --brand） */
+    --brand-hi:   #7FB5FF;   /* 高光蓝（深蓝底上作词标强调色） */
+    --sky-deep:   #0A1738;   /* 深空底（同 logo 砖渐变深端） */
+    --sky-mid:    #16306E;   /* 深空中层（同 logo 砖渐变亮端） */
+    --ink:        #F5F1EC;   /* 词标主白（同介绍图词标色） */
+    --text-soft:  #A9BEE0;   /* 标语蓝灰 */
+
+    --font-ui: -apple-system, "SF Pro Display", "SF Pro Text", "Helvetica Neue",
+               "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 440px; height: 280px; overflow: hidden; }
+  body {
+    font-family: var(--font-ui);
+    background:
+      radial-gradient(340px 220px at 18% 8%, rgba(127, 181, 255, 0.16), transparent 60%),
+      linear-gradient(135deg, var(--sky-mid) 0%, var(--sky-deep) 62%);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    position: relative;
+  }
+
+  /* ---------- 星芒点缀（呼应 logo 主题） ---------- */
+  .spark { position: absolute; pointer-events: none; }
+  .spark-star { opacity: 0.55; }
+  .spark-dim  { opacity: 0.3; }
+  .spark-dot  { border-radius: 50%; background: #BFD7FF; }
+
+  /* ---------- 主内容 ---------- */
+  .tile {
+    position: absolute; inset: 0;
+    padding: 34px 36px;
+    display: flex;
+    align-items: center;
+    gap: 26px;
+  }
+  .logo-tile {
+    width: 116px; height: 116px;
+    border-radius: 26px;
+    overflow: hidden;
+    flex: none;
+    box-shadow: 0 14px 40px rgba(46, 108, 240, 0.45), 0 3px 10px rgba(0, 0, 0, 0.5);
+  }
+  .logo-tile img { width: 100%; height: 100%; display: block; }
+
+  .copy { min-width: 0; }
+  .wordmark {
+    font-size: 36px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+    line-height: 1;
+    display: flex;
+    align-items: baseline;
+    white-space: nowrap;
+  }
+  .wordmark .accent { color: var(--brand-hi); }
+  .wordmark .ce {
+    font-size: 23px;
+    margin-left: 12px;
+    letter-spacing: 0.04em;
+    color: var(--ink);
+  }
+  .tagline {
+    margin-top: 13px;
+    font-size: 15.5px;
+    font-weight: 500;
+    line-height: 1.45;
+    letter-spacing: 0.002em;
+    color: var(--text-soft);
+  }
+</style>
+</head>
+<body>
+  <!-- 星芒：大星 ×2、小星 ×1、远点 ×4（避开文字区） -->
+  <svg class="spark spark-star" style="right: 30px; top: 26px;" width="30" height="30" viewBox="0 0 24 24" fill="#BFD7FF"><path d="M12 0l2.2 9.8L24 12l-9.8 2.2L12 24l-2.2-9.8L0 12l9.8-2.2z"/></svg>
+  <svg class="spark spark-dim" style="right: 74px; top: 64px;" width="16" height="16" viewBox="0 0 24 24" fill="#7FB5FF"><path d="M12 0l2.2 9.8L24 12l-9.8 2.2L12 24l-2.2-9.8L0 12l9.8-2.2z"/></svg>
+  <svg class="spark spark-dim" style="left: 46px; bottom: 22px;" width="13" height="13" viewBox="0 0 24 24" fill="#BFD7FF"><path d="M12 0l2.2 9.8L24 12l-9.8 2.2L12 24l-2.2-9.8L0 12l9.8-2.2z"/></svg>
+  <span class="spark spark-dot" style="right: 118px; top: 40px; width: 4px; height: 4px; opacity: 0.5;"></span>
+  <span class="spark spark-dot" style="right: 52px; bottom: 58px; width: 5px; height: 5px; opacity: 0.4;"></span>
+  <span class="spark spark-dot" style="left: 96px; top: 34px; width: 4px; height: 4px; opacity: 0.45;"></span>
+  <span class="spark spark-dot" style="left: 150px; bottom: 30px; width: 4px; height: 4px; opacity: 0.35;"></span>
+
+  <div class="tile">
+    <div class="logo-tile"><img src="BrowserSkill-CE-logo.svg" alt="BrowserSkill"></div>
+    <div class="copy">
+      <div class="wordmark">Browser<span class="accent">Skill</span><span class="ce">CE</span></div>
+      <p class="tagline">Real browser access<br>for any local AI agent</p>
+    </div>
+  </div>
+</body>
+</html>

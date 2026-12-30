@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-zcode-design>
+<head>
+<meta charset="UTF-8">
+<title>BrowserSkill 商店介绍图 1280×800</title>
+<style>
+  /* ============================================================
+     BrowserSkill Chrome Web Store 介绍图
+     画布固定 1280×800，导出 PNG 用（无头 Chrome 截图，@2x 渲染）
+     版本号 / 实例 ID 等示例值集中在 :root 变量与 .meta 区，改后重渲染即可
+     ============================================================ */
+  :root {
+    --brand:        #4D8DFF;   /* 品牌橙（标题 Skill、光晕） */
+    --brand-deep:   #1D5AD6;
+    --brand-hi:     #7FB5FF;
+    --neon-green:   #2BE06A;   /* 特性卡霓虹绿 */
+    --dot-online:   #10B981;   /* popup 状态点 emerald-500 */
+
+    --canvas-bg:    #000000;
+    --page-bg:      #0F0C0A;   /* 窗口内页面底色 */
+    --win-frame:    #262220;   /* 窗口框体 */
+    --win-titlebar: #211E1C;
+    --win-toolbar:  #2D2926;
+    --win-pill:     #3B3632;   /* 地址栏 */
+    --win-tab:      #3A3531;   /* 活动标签页 */
+    --win-icon:     #CFC8C1;
+    --win-icon-dim: #6E6862;
+
+    --pop-bg:       #1A1411;   /* popup 面板底色（dark --background 系） */
+    --pop-fg:       #F2EDE8;
+    --pop-muted:    #B3A89F;   /* dark --muted-foreground 系 */
+    --pop-border:   rgba(255, 255, 255, 0.10);  /* dark --border 系 */
+    --pop-card:     rgba(255, 255, 255, 0.03);
+    --pop-primary:  #4D8DFF;   /* dark --primary oklch(0.7 0.18 45) */
+    --pop-secondary:#4A423C;   /* dark --secondary 系 */
+    --pop-thumb:    #2E2824;   /* switch 滑块 = dark --background */
+
+    --font-ui: -apple-system, "SF Pro Display", "SF Pro Text", "Helvetica Neue",
+               "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1280px; height: 800px; overflow: hidden; }
+  body {
+    font-family: var(--font-ui);
+    background: var(--canvas-bg);
+    color: var(--pop-fg);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* ---------- Chrome 窗口框 ---------- */
+  .window {
+    position: absolute;
+    left: 28px; right: 28px; top: 26px; bottom: 22px;
+    border-radius: 12px;
+    background: var(--win-frame);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    box-shadow: 0 30px 90px rgba(0, 0, 0, 0.85), 0 6px 24px rgba(0, 0, 0, 0.6);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .titlebar {
+    height: 44px;
+    background: var(--win-titlebar);
+    display: flex;
+    align-items: center;
+    padding: 0 14px 0 18px;
+    gap: 0;
+    flex: none;
+  }
+  .lights { display: flex; gap: 9px; margin-right: 22px; }
+  .light { width: 13px; height: 13px; border-radius: 50%; }
+  .light.r { background: #FF5F57; }
+  .light.y { background: #FEBC2E; }
+  .light.g { background: #28C840; }
+  .tab {
+    width: 248px; height: 34px;
+    background: var(--win-tab);
+    border-radius: 10px 10px 0 0;
+    display: flex; align-items: center;
+    padding: 0 10px 0 12px;
+    gap: 9px;
+    margin-top: 10px;
+  }
+  .tab img { width: 16px; height: 16px; border-radius: 4px; }
+  .tab .tab-title { flex: 1; font-size: 13px; color: #D8D2CC; font-weight: 500; }
+  .tab .tab-x { display: flex; }
+  .tab-plus { margin: 10px 0 0 6px; display: flex; }
+  .toolbar {
+    height: 46px;
+    background: var(--win-toolbar);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 14px;
+    flex: none;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.35);
+  }
+  .nav-btn { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+  .address {
+    flex: 1;
+    height: 32px;
+    background: var(--win-pill);
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    padding: 0 12px 0 16px;
+    margin: 0 6px;
+  }
+  .address .url { flex: 1; }
+  .ext-icon { width: 23px; height: 23px; border-radius: 6px; display: block; }
+
+  /* ---------- 页面内容 ---------- */
+  .page {
+    flex: 1;
+    background:
+      radial-gradient(1100px 560px at 30% 0%, rgba(91, 151, 255, 0.09), transparent 62%),
+      radial-gradient(900px 520px at 86% 108%, rgba(43, 224, 106, 0.05), transparent 60%),
+      var(--page-bg);
+    position: relative;
+  }
+  .page-inner {
+    position: absolute; inset: 0;
+    padding: 48px 44px 0 48px;
+    display: flex;
+    gap: 36px;
+  }
+  .brand-col { flex: 1; min-width: 0; }
+
+  .brand-line { display: flex; align-items: center; gap: 26px; }
+  .logo-tile {
+    width: 118px; height: 118px;
+    border-radius: 26px;
+    overflow: hidden;
+    flex: none;
+    box-shadow: 0 14px 40px rgba(46, 108, 240, 0.4), 0 3px 10px rgba(0, 0, 0, 0.5);
+  }
+  .logo-tile img { width: 100%; height: 100%; display: block; }
+  .wordmark {
+    font-size: 58px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    color: #F5F1EC;
+    line-height: 1;
+    display: flex;
+    align-items: baseline;
+  }
+  .wordmark .accent { color: var(--brand); }
+  .wordmark .ce {
+    font-size: 36px;
+    margin-left: 16px;
+    letter-spacing: 0.04em;
+    color: #F5F1EC;
+  }
+  .tagline {
+    margin-top: 20px;
+    font-size: 24px;
+    font-weight: 500;
+    letter-spacing: 0.002em;
+    color: #8FA3BF;
+  }
+
+  /* ---------- 特性卡 ---------- */
+  .cards { display: flex; gap: 18px; margin-top: 44px; }
+  .card {
+    width: 184px;
+    height: 268px;
+    border-radius: 15px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.012));
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 24px 12px 20px;
+  }
+  .card .icon-zone { flex: 1; display: flex; align-items: center; justify-content: center; }
+  .card .card-label {
+    font-size: 19px;
+    font-weight: 600;
+    color: #EFEAE4;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+  }
+  .glow-orange { filter: drop-shadow(0 0 9px rgba(77, 141, 255, 0.5)); }
+  .glow-green  { filter: drop-shadow(0 0 9px rgba(43, 224, 106, 0.45)); }
+
+  /* ---------- popup 面板复刻（0.7.x 真实结构） ---------- */
+  .popup-panel {
+    width: 486px;
+    flex: none;
+    align-self: flex-start;
+    border-radius: 18px;
+    background: linear-gradient(180deg, #1C1613, #171210);
+    border: 1.5px solid rgba(96, 156, 255, 0.55);
+    box-shadow:
+      0 0 0 1px rgba(0, 0, 0, 0.45),
+      0 0 52px rgba(96, 156, 255, 0.22),
+      0 26px 70px rgba(0, 0, 0, 0.55);
+    padding: 20px 22px 18px;
+  }
+  .pop-header { display: flex; align-items: center; gap: 10px; }
+  .pop-header img { width: 30px; height: 30px; border-radius: 8px; }
+  .pop-header .pop-title { flex: 1; font-size: 16.5px; font-weight: 600; letter-spacing: -0.01em; }
+  .pop-header .fn-icon { display: flex; opacity: 0.4; }
+
+  .pop-card {
+    margin-top: 14px;
+    border-radius: 14px;
+    border: 1px solid var(--pop-border);
+    background: var(--pop-card);
+    padding: 12px 16px 15px;
+  }
+  .pop-status-row { display: flex; align-items: center; gap: 10px; }
+  .pop-dot {
+    width: 9px; height: 9px; border-radius: 50%;
+    background: var(--dot-online);
+    box-shadow: 0 0 0 2.5px rgba(16, 185, 129, 0.18), 0 0 10px rgba(16, 185, 129, 0.8);
+    flex: none;
+  }
+  .pop-state { font-size: 15.5px; font-weight: 500; color: #EFEAE4; }
+  .pop-status-right { margin-left: auto; display: flex; align-items: center; gap: 11px; }
+  .pop-badge {
+    font-size: 11.5px;
+    color: #D9D2CB;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 999px;
+    padding: 2.5px 11px;
+    line-height: 1.3;
+  }
+  .pop-switch {
+    width: 40px; height: 22px;
+    border-radius: 999px;
+    background: var(--pop-primary);
+    position: relative;
+    flex: none;
+    box-shadow: inset 0 0 4px rgba(0, 0, 0, 0.18);
+  }
+  .pop-switch::after {
+    content: "";
+    position: absolute;
+    top: 2px; left: 20px;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: var(--pop-thumb);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  }
+  .pop-switch.off { background: #423A35; }
+  .pop-switch.off::after { left: 2px; }
+
+  .pop-profile { margin-top: 16px; }
+  .pop-profile-label { font-size: 12.5px; color: var(--pop-muted); }
+  .pop-profile-row { margin-top: 3px; display: flex; align-items: center; gap: 6px; }
+  .pop-profile-name { font-size: 15.5px; font-weight: 500; color: #EFEAE4; }
+  .pop-profile-row .pencil { display: flex; opacity: 0.55; }
+  .pop-copy-btn {
+    margin-left: auto;
+    display: flex; align-items: center; gap: 6px;
+    background: var(--pop-secondary);
+    color: #F0EBE6;
+    font-size: 13px; font-weight: 500;
+    border-radius: 9px;
+    padding: 7px 13px;
+  }
+  .pop-hints-row { display: flex; align-items: center; }
+  .pop-hints-row .pop-hint-label { font-size: 15.5px; font-weight: 500; color: #EFEAE4; }
+  .pop-hints-row .pop-switch { margin-left: auto; }
+  .pop-section-title { font-size: 15.5px; font-weight: 500; color: #EFEAE4; }
+  .pop-setting-row { margin-top: 11px; display: flex; align-items: center; }
+  .pop-setting-row .setting-label { font-size: 14px; color: rgba(239, 234, 228, 0.85); }
+  .pop-setting-row .pop-switch { margin-left: auto; }
+
+  .pop-meta {
+    margin-top: 18px;
+    border-top: 1px solid rgba(255, 255, 255, 0.09);
+    padding-top: 12px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    color: var(--pop-muted);
+  }
+  .pop-meta .mono { font-family: var(--font-mono); font-size: 12px; color: #E8E2DC; }
+  .pop-meta .meta-right { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+
+/*BODY*/</style>
+</head>
+<body>
+  <div class="window">
+    <!-- 标签栏 -->
+    <div class="titlebar">
+      <div class="lights"><span class="light r"></span><span class="light y"></span><span class="light g"></span></div>
+      <div class="tab">
+        <img src="BrowserSkill-CE-logo.svg" alt="">
+        <span class="tab-title">New Tab</span>
+        <span class="tab-x">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#9A938C" stroke-width="1.4" stroke-linecap="round"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg>
+        </span>
+      </div>
+      <div class="tab-plus">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="#B9B2AB" stroke-width="1.6" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
+      </div>
+    </div>
+
+    <!-- 工具栏 -->
+    <div class="toolbar">
+      <div class="nav-btn">
+        <svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="#CFC8C1" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 4L6 10l6.5 6"/></svg>
+      </div>
+      <div class="nav-btn">
+        <svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="#6E6862" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 4l6.5 6-6.5 6"/></svg>
+      </div>
+      <div class="nav-btn">
+        <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="#CFC8C1" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 10a6.5 6.5 0 1 1-2.2-4.9M16.5 2.8v3.4h-3.4"/></svg>
+      </div>
+      <div class="address">
+        <span class="url"></span>
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="#CFC8C1" stroke-width="1.5" stroke-linejoin="round"><path d="M10 2.6l2.2 4.5 5 .7-3.6 3.5.9 4.9L10 13.9l-4.5 2.3.9-4.9L2.8 7.8l5-.7z"/></svg>
+      </div>
+      <div class="nav-btn">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="#CFC8C1"><path d="M20.5 11H19V7c0-1.1-.9-2-2-2h-4V3.5C13 2.12 11.88 1 10.5 1S8 2.12 8 3.5V5H4c-1.1 0-1.99.9-1.99 2v3.8H3.5c1.49 0 2.7 1.21 2.7 2.7s-1.21 2.7-2.7 2.7H2V20c0 1.1.9 2 2 2h3.8v-1.5c0-1.49 1.21-2.7 2.7-2.7 1.49 0 2.7 1.21 2.7 2.7V22H17c1.1 0 2-.9 2-2v-4h1.5c1.38 0 2.5-1.12 2.5-2.5S21.88 11 20.5 11z"/></svg>
+      </div>
+      <div class="nav-btn" style="padding: 0;">
+        <img class="ext-icon" src="BrowserSkill-CE-logo.svg" alt="BrowserSkill">
+      </div>
+      <div class="nav-btn">
+        <svg width="17" height="17" viewBox="0 0 20 20" fill="#CFC8C1"><circle cx="10" cy="4.2" r="1.5"/><circle cx="10" cy="10" r="1.5"/><circle cx="10" cy="15.8" r="1.5"/></svg>
+      </div>
+    </div>
+
+    <!-- 页面内容 -->
+    <div class="page">
+      <div class="page-inner">
+        <div class="brand-col">
+          <div class="brand-line">
+            <div class="logo-tile"><img src="BrowserSkill-CE-logo.svg" alt="BrowserSkill"></div>
+            <div class="wordmark">Browser<span class="accent">Skill</span><span class="ce">CE</span></div>
+          </div>
+          <p class="tagline">Real browser access for any local AI agent</p>
+
+          <div class="cards">
+            <!-- Real Browser -->
+            <div class="card">
+              <div class="icon-zone">
+                <svg class="glow-orange" width="152" height="134" viewBox="0 0 152 134" fill="none">
+                  <rect x="20" y="18" width="112" height="86" rx="11" stroke="#4D8DFF" stroke-width="3.5"/>
+                  <path d="M20 42h112" stroke="#4D8DFF" stroke-width="3.5"/>
+                  <circle cx="33" cy="30" r="2.9" fill="#4D8DFF"/>
+                  <circle cx="44" cy="30" r="2.9" fill="#4D8DFF"/>
+                  <circle cx="55" cy="30" r="2.9" fill="#4D8DFF"/>
+                  <circle cx="74" cy="74" r="25" stroke="#4D8DFF" stroke-width="3.5"/>
+                  <ellipse cx="74" cy="74" rx="11.5" ry="25" stroke="#4D8DFF" stroke-width="3.5"/>
+                  <path d="M52.2 64.5h43.6M52.2 83.5h43.6" stroke="#4D8DFF" stroke-width="3.5"/>
+                  <path d="M106 92l14.5 31.5 4.3-10.8 11-4z" fill="#F7F2EA" stroke="#1D5AD6" stroke-width="2.5" stroke-linejoin="round"/>
+                </svg>
+              </div>
+              <div class="card-label">Real Browser</div>
+            </div>
+
+            <!-- Any Agent -->
+            <div class="card">
+              <div class="icon-zone">
+                <svg class="glow-green" width="152" height="134" viewBox="0 0 152 134" fill="none">
+                  <rect x="20" y="18" width="112" height="86" rx="11" stroke="#2BE06A" stroke-width="3.5"/>
+                  <path d="M20 42h112" stroke="#2BE06A" stroke-width="3.5"/>
+                  <circle cx="33" cy="30" r="2.9" fill="#2BE06A"/>
+                  <circle cx="44" cy="30" r="2.9" fill="#2BE06A"/>
+                  <circle cx="55" cy="30" r="2.9" fill="#2BE06A"/>
+                  <path d="M36 60l10 9-10 9" stroke="#2BE06A" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M52 78h15" stroke="#2BE06A" stroke-width="3.5" stroke-linecap="round"/>
+                  <path d="M36 90h52" stroke="#2BE06A" stroke-width="3.5" stroke-linecap="round" opacity="0.5"/>
+                  <path d="M107 80v-7" stroke="#2BE06A" stroke-width="2.8" stroke-linecap="round"/>
+                  <circle cx="107" cy="69.5" r="2.9" fill="#2BE06A"/>
+                  <rect x="88" y="80" width="38" height="31" rx="9" stroke="#2BE06A" stroke-width="3.5"/>
+                  <circle cx="100" cy="94" r="3.1" fill="#2BE06A"/>
+                  <circle cx="114" cy="94" r="3.1" fill="#2BE06A"/>
+                  <path d="M82 94h6M126 94h6" stroke="#2BE06A" stroke-width="3.5" stroke-linecap="round"/>
+                </svg>
+              </div>
+              <div class="card-label">Any Agent</div>
+            </div>
+
+            <!-- You keep browsing -->
+            <div class="card">
+              <div class="icon-zone">
+                <svg width="152" height="134" viewBox="0 0 152 134" fill="none">
+                  <rect x="20" y="18" width="112" height="86" rx="11" stroke="#4D8DFF" stroke-width="3.5"/>
+                  <path d="M76 18v86" stroke="#2BE06A" stroke-width="3.5"/>
+                  <path d="M20 42h112" stroke="#4D8DFF" stroke-width="3.5"/>
+                  <circle cx="33" cy="30" r="2.9" fill="#4D8DFF"/>
+                  <circle cx="44" cy="30" r="2.9" fill="#4D8DFF"/>
+                  <circle cx="55" cy="30" r="2.9" fill="#4D8DFF"/>
+                  <rect x="32" y="52" width="30" height="7" rx="3.5" fill="#4D8DFF" opacity="0.75"/>
+                  <rect x="32" y="65" width="24" height="7" rx="3.5" fill="#4D8DFF" opacity="0.4"/>
+                  <rect x="32" y="78" width="28" height="7" rx="3.5" fill="#4D8DFF" opacity="0.4"/>
+                  <rect x="86" y="52" width="30" height="7" rx="3.5" fill="#2BE06A" opacity="0.75"/>
+                  <rect x="86" y="65" width="24" height="7" rx="3.5" fill="#2BE06A" opacity="0.4"/>
+                  <path d="M42 86l15.5 33 4.6-11.6 11.9-4.1z" fill="#F7F2EA" stroke="#1D5AD6" stroke-width="2.5" stroke-linejoin="round" style="filter: drop-shadow(0 0 8px rgba(77,141,255,0.5));"/>
+                  <path transform="translate(82,54) scale(2.05)" fill="#2BE06A" style="filter: drop-shadow(0 0 4px rgba(43,224,106,0.5));" d="M9 11.24V7.5C9 6.12 10.12 5 11.5 5S14 6.12 14 7.5v3.74c1.21-.92 2-2.35 2-3.74C16 5.01 13.99 3 11.5 3S7 5.01 7 7.5c0 1.39.79 2.82 2 3.74zm9.31 4.26l-4.17-1.83c-.28-.12-.58-.18-.89-.18H13v-6c0-.83-.67-1.5-1.5-1.5S10 6.67 10 7.5v10.74l-3.44-.72c-.33-.07-.67.03-.9.28l-.62.65 4.42 4.41c.37.37.88.58 1.41.58h6.09c.94 0 1.74-.65 1.95-1.57l.9-3.99c.23-1.02-.32-2.08-1.31-2.49z"/>
+                </svg>
+              </div>
+              <div class="card-label" style="font-size: 18px;">You keep browsing</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- popup 面板（0.7.x 已连接态复刻） -->
+        <div class="popup-panel">
+          <div class="pop-header">
+            <img src="BrowserSkill-CE-logo.svg" alt="">
+            <span class="pop-title">BrowserSkill CE</span>
+            <span class="fn-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M6.30589 17.9712C6.21652 18.4603 6.63298 18.8722 7.12749 18.7838C7.88158 18.6491 8.86635 18.4075 9.25454 18.0236C9.49544 17.7853 9.61164 17.4432 9.57757 17.0726C9.5435 16.702 9.36195 16.3331 9.07287 16.0472C8.78378 15.7613 8.41084 15.5818 8.03608 15.5481C7.66133 15.5144 7.31545 15.6293 7.07455 15.8676C6.6865 16.2513 6.4422 17.2253 6.30589 17.9712Z" fill="#E94500"/><path d="M7.77425 8.64281C10.7374 4.12636 15.4876 3.7066 17.9364 4.13499C18.3335 4.20461 18.6474 4.48261 18.7821 4.84105C20.6715 9.87191 18.4167 13.7056 16.5008 15.5334C16.1262 15.8909 15.9395 16.3745 16.0282 16.8215L16.12 17.2834C16.24 17.887 15.871 18.4819 15.2723 18.6496L12.7811 19.3469C12.1057 19.536 11.4124 19.1112 11.285 18.4289L11.036 17.0959C10.9844 16.82 10.8353 16.5712 10.6151 16.3948L8.12777 14.4035C7.90665 14.2266 7.62818 14.1345 7.34359 14.1428L5.72835 14.1897C4.9877 14.2112 4.40832 13.5657 4.51644 12.8401L4.89632 10.2912C4.98194 9.71734 5.47627 9.2895 6.06234 9.28148L6.69124 9.27171C7.11716 9.26594 7.52243 9.02649 7.77425 8.64281ZM14.4959 7.91429C13.8284 7.91436 13.2869 8.45568 13.2869 9.12327C13.2871 9.79078 13.8284 10.3322 14.4959 10.3323C15.1635 10.3323 15.7048 9.79082 15.7049 9.12327C15.7049 8.45564 15.1636 7.91429 14.4959 7.91429Z" fill="#E94500"/></svg>
+            </span>
+          </div>
+
+          <div class="pop-card">
+            <div class="pop-status-row">
+              <span class="pop-dot"></span>
+              <span class="pop-state">已连接</span>
+              <div class="pop-status-right">
+                <span class="pop-badge">已验证</span>
+                <span class="pop-switch"></span>
+              </div>
+            </div>
+            <div class="pop-profile">
+              <p class="pop-profile-label">当前浏览器</p>
+              <div class="pop-profile-row">
+                <span class="pop-profile-name">个人 Chrome</span>
+                <span class="pencil">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#B3A89F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></svg>
+                </span>
+                <span class="pop-copy-btn">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#F0EBE6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+                  复制指令
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="pop-card">
+            <div class="pop-hints-row">
+              <span class="pop-hint-label">控制提示</span>
+              <span class="pop-switch"></span>
+            </div>
+          </div>
+
+          <div class="pop-card">
+            <p class="pop-section-title">自动化设置</p>
+            <div class="pop-setting-row">
+              <span class="setting-label">借用标签页前确认</span>
+              <span class="pop-switch"></span>
+            </div>
+            <div class="pop-setting-row">
+              <span class="setting-label">允许请求人工协助</span>
+              <span class="pop-switch"></span>
+            </div>
+            <div class="pop-setting-row">
+              <span class="setting-label">最小化打开 Agent 窗口</span>
+              <span class="pop-switch off"></span>
+            </div>
+          </div>
+
+          <div class="pop-meta">
+            <span>CLI x.y.z</span>
+            <span>/</span>
+            <span>Ext x.y.z</span>
+            <span class="meta-right">
+              <span>实例 ID</span>
+              <span class="mono">7c4e19ba</span>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#B3A89F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
