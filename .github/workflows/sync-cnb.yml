@@ -1,14 +1,13 @@
-name: Sync CNB
+name: Sync CNB (notify CNB pipeline)
 
-# Fork: 发版后主动触发一次 CNB 镜像（git/tags/release 资产/国内 update 清单），
-# 兜底 CNB 侧两小时 cron 的时效。镜像逻辑单一入口 = scripts/mirror-cnb.mjs：
-# 本 workflow 不自行 push git、不对账资产——旧实现双链并发写 CNB、detached HEAD
-# 推 main、无 tag 即假红（fork.3 评审 P0-5/P0-6 判例），全部收敛删除。
-# mirror 幂等（无条件全量 overwrite + 收尾校验），抢先跑、重复跑都收敛到 GH 真源。
-# GH release 由发版 workflow 的 GITHUB_TOKEN 创建，`release: published` 不会
-# 触发本仓新 run，故仍以 workflow_run 订阅四个发版 workflow 的完成事件。
-# main push 亦触发（非发版的代码前进即时镜像；PR #2 曾删此触发致镜像回退
-# 到最长 2h 的 cron 延迟——2026-12-24 三 PR 合流后实测补回）。
+# Fork: GH 侧仅做「通知器」——把发版完成 / 代码前进通知给 CNB（OpenAPI
+# POST /{repo}/-/build/start 触发 main 分支的 api_trigger 流水线），镜像主体
+# （git 同步 + Release 附件上传带构建 SN 出生证明）全部在 CNB 流水线内执行
+# （2026-12-30 拍板迁移，详 .cnb.yml）。
+# - CNB 写由其流水线内置令牌承担，本 workflow 的 CNB_TOKEN 仅作通知凭据；
+# - 幂等性由 CNB 侧镜像保证（无条件全量对齐 + 收尾校验），重复通知无害；
+# - GH release 由发版 workflow 的 GITHUB_TOKEN 创建，`release: published`
+#   不会触发本仓新 run，故仍以 workflow_run 订阅四个发版 workflow。
 on:
   push:
     branches: [main]
@@ -25,27 +24,28 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  mirror:
+  notify:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       github.event_name == 'push' ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v6
-        with:
-          # 镜像逻辑取自 main；GH 真源状态由脚本经 API/git 实时读取，与触发 sha 无关
-          # （旧实现 checkout workflow_run.head_sha 后把 tag commit 推成 CNB main）。
-          ref: main
-          persist-credentials: false
-
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 22
-
-      - name: Mirror git, releases and update manifest to CNB
+      - name: Notify CNB pipeline (api_trigger via build/start)
         env:
           CNB_TOKEN: ${{ secrets.CNB_TOKEN }}
-          GH_TOKEN: ${{ github.token }}
-        run: node scripts/mirror-cnb.mjs
+          CNB_REPO: xqitw/BrowserSkill
+        run: |
+          set -euo pipefail
+          HTTP_CODE="$(curl -sS --max-time 30 -o /tmp/cnb-start.json -w '%{http_code}' \
+            -X POST "https://api.cnb.cool/${CNB_REPO}/-/build/start" \
+            -H "Authorization: Bearer ${CNB_TOKEN}" \
+            -H "Content-Type: application/json" \
+            -d '{"branch":"main"}')"
+          if [ "$HTTP_CODE" != "200" ]; then
+            cat /tmp/cnb-start.json >&2
+            echo "::error::CNB build/start failed (HTTP ${HTTP_CODE})" >&2
+            exit 1
+          fi
+          echo "CNB pipeline triggered: $(cat /tmp/cnb-start.json)"
