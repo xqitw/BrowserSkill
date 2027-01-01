@@ -78,6 +78,34 @@ async function fixture() {
 afterEach(() => vi.restoreAllMocks());
 
 describe("handleRawMouse", () => {
+  it("gaps consecutive presses so the page sees separate clicks", async () => {
+    const f = await fixture();
+    const before = Date.now();
+    const mousePressedAt: number[] = [];
+    f.hooks.reply = (call) => {
+      if (
+        call.method === "Input.dispatchMouseEvent" &&
+        (call.params as Record<string, unknown> | undefined)?.type === "mousePressed"
+      )
+        mousePressedAt.push(Date.now());
+      return undefined;
+    };
+    const result = await f.run({
+      actions: [
+        { kind: "pressed", x: 100, y: 200 },
+        { kind: "released", x: 100, y: 200 },
+        { kind: "pressed", x: 300, y: 200 },
+        { kind: "released", x: 300, y: 200 },
+      ],
+    });
+    expect(result).toMatchObject({ tab_id: 4, dispatched: 4 });
+    // 间隔只加在按压之间：第一击立即派发（≈before），第二击落在间隔窗后。
+    // 阈值 330 而非 350：留余量吃掉 setTimeout 相对 Date.now() 的毫秒取整（可能早触发 ≤1ms）；
+    // 首击相对 before 的偏移只会抬高测量值，不是余量来源
+    expect(mousePressedAt).toHaveLength(2);
+    expect(mousePressedAt[0] - before).toBeLessThan(100);
+    expect(mousePressedAt[1] - before).toBeGreaterThanOrEqual(330);
+  });
   it("keeps the pressed button across moved and clears on release", async () => {
     const f = await fixture();
     const result = await f.run({
