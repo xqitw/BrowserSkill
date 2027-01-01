@@ -155,7 +155,9 @@ async function uploadAsset(releaseId, asset, buf) {
       lastError = error;
       // 中间失败留痕（复审建议 2）：区分「偶发 token 失效重试即愈」与
       // 「参数性永久失败三连白打」
-      console.warn(`  upload attempt ${attempt} for ${asset.name} failed: ${error?.message ?? error}`);
+      console.warn(
+        `  upload attempt ${attempt} for ${asset.name} failed: ${error?.message ?? error}`,
+      );
       if (attempt < 3) await sleep(2000 * attempt);
     }
   }
