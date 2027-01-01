@@ -119,28 +119,49 @@ esac
 }
 
 async function uploadAsset(releaseId, asset, buf) {
-  const upload = await cnb("POST", `/-/releases/${releaseId}/asset-upload-url`, {
-    asset_name: asset.name,
-    size: buf.length,
-    overwrite: true,
-    ttl: 0,
-  });
-  const put = await fetch(upload.upload_url, {
-    method: "PUT",
-    body: buf,
-    headers: { "Content-Type": "application/octet-stream" },
-  });
-  if (!put.ok) throw new Error(`asset PUT ${asset.name} → ${put.status}`);
-  const parsed = new URL(upload.verify_url);
-  const token = parsed.pathname.split("/asset-upload-confirmation/")[1].split("/")[0];
-  const assetPath = decodeURIComponent(
-    parsed.pathname.split("/asset-upload-confirmation/")[1].split("/").slice(1).join("/"),
-  );
-  await cnb(
-    "POST",
-    `/-/releases/${releaseId}/asset-upload-confirmation/${token}/${assetPath}?ttl=0`,
-  );
-  console.log(`  asset uploaded: ${asset.name} (${buf.length} bytes)`);
+  // confirmation 偶发 400「上传 token 无效或已过期」（fork.5 后实测：同一资产
+  // 上一轮成功、本轮失败，秒级间隔非真过期）——整段重拿 upload_url 重试消化。
+  let lastError;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const upload = await cnb("POST", `/-/releases/${releaseId}/asset-upload-url`, {
+        asset_name: asset.name,
+        size: buf.length,
+        overwrite: true,
+        ttl: 0,
+      });
+      const put = await fetch(upload.upload_url, {
+        method: "PUT",
+        body: buf,
+        headers: { "Content-Type": "application/octet-stream" },
+      });
+      if (!put.ok) throw new Error(`asset PUT ${asset.name} → ${put.status}`);
+      const parsed = new URL(upload.verify_url);
+      const segment = parsed.pathname.split("/asset-upload-confirmation/")[1];
+      const token = segment.split("/")[0];
+      const assetPath = decodeURIComponent(segment.split("/").slice(1).join("/")).replace(
+        /\/+/g,
+        "/",
+      );
+      await cnb(
+        "POST",
+        `/-/releases/${releaseId}/asset-upload-confirmation/${token}/${assetPath}?ttl=0`,
+      );
+      console.log(
+        `  asset uploaded: ${asset.name} (${buf.length} bytes)${attempt > 1 ? ` (attempt ${attempt})` : ""}`,
+      );
+      return;
+    } catch (error) {
+      lastError = error;
+      // 中间失败留痕（复审建议 2）：区分「偶发 token 失效重试即愈」与
+      // 「参数性永久失败三连白打」
+      console.warn(
+        `  upload attempt ${attempt} for ${asset.name} failed: ${error?.message ?? error}`,
+      );
+      if (attempt < 3) await sleep(2000 * attempt);
+    }
+  }
+  throw lastError;
 }
 
 /** CI 构建目标名 → version.json 清单的平台 key（render-version-json.mjs 口径）。 */
