@@ -100,7 +100,8 @@ describe("handleRawMouse", () => {
     });
     expect(result).toMatchObject({ tab_id: 4, dispatched: 4 });
     // 间隔只加在按压之间：第一击立即派发（≈before），第二击落在间隔窗后。
-    // 阈值 330 而非 350：记录的是 CDP 派发时刻，含首击派发本身的耗时
+    // 阈值 330 而非 350：留余量吃掉 setTimeout 相对 Date.now() 的毫秒取整（可能早触发 ≤1ms）；
+    // 首击相对 before 的偏移只会抬高测量值，不是余量来源
     expect(mousePressedAt).toHaveLength(2);
     expect(mousePressedAt[0] - before).toBeLessThan(100);
     expect(mousePressedAt[1] - before).toBeGreaterThanOrEqual(330);
