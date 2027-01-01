@@ -81,6 +81,15 @@ describe("handleRawMouse", () => {
   it("gaps consecutive presses so the page sees separate clicks", async () => {
     const f = await fixture();
     const before = Date.now();
+    const mousePressedAt: number[] = [];
+    f.hooks.reply = (call) => {
+      if (
+        call.method === "Input.dispatchMouseEvent" &&
+        (call.params as Record<string, unknown> | undefined)?.type === "mousePressed"
+      )
+        mousePressedAt.push(Date.now());
+      return undefined;
+    };
     const result = await f.run({
       actions: [
         { kind: "pressed", x: 100, y: 200 },
@@ -90,14 +99,11 @@ describe("handleRawMouse", () => {
       ],
     });
     expect(result).toMatchObject({ tab_id: 4, dispatched: 4 });
-    const sent = f.dispatched();
-    const pressed = sent.filter((c) => c.params.type === "mousePressed");
-    expect(pressed).toHaveLength(2);
-    // 两击派发完成的时间必须落在间隔窗之后（间隔逻辑等待了差值）
-    expect(Date.now() - before).toBeGreaterThanOrEqual(200);
-    // 间隔只加在按压之间：第一击前不等待
-    const firstAt = sent.indexOf(pressed[0]);
-    expect(firstAt).toBeGreaterThanOrEqual(0);
+    // 间隔只加在按压之间：第一击立即派发（≈before），第二击落在间隔窗后。
+    // 阈值 330 而非 350：记录的是 CDP 派发时刻，含首击派发本身的耗时
+    expect(mousePressedAt).toHaveLength(2);
+    expect(mousePressedAt[0] - before).toBeLessThan(100);
+    expect(mousePressedAt[1] - before).toBeGreaterThanOrEqual(330);
   });
   it("keeps the pressed button across moved and clears on release", async () => {
     const f = await fixture();
