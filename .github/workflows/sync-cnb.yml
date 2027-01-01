@@ -42,7 +42,7 @@ jobs:
             -X POST "https://api.cnb.cool/${CNB_REPO}/-/build/start" \
             -H "Authorization: Bearer ${CNB_TOKEN}" \
             -H "Content-Type: application/json" \
-            -d '{"branch":"main"}')"
+            -d '{"branch":"main","event":"api_trigger"}')"
           if [ "$HTTP_CODE" != "200" ]; then
             cat /tmp/cnb-start.json >&2
             echo "::error::CNB build/start failed (HTTP ${HTTP_CODE})" >&2
