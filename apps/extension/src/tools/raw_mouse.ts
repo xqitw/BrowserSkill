@@ -92,6 +92,11 @@ export async function handleRawMouse(
         let heldClickCount = 1;
         let lastX = 0;
         let lastY = 0;
+        // 两次按压之间注入最小间隔：零间隔连发会被页面合成 dblclick 或在
+        // handler 处理完第一击前吞掉第二击（实测「第二点会丢」的根因），
+        // 350ms 是人类连点节奏的下沿，足以让每次 click 被当独立处理
+        const CLICK_GAP_MS = 350;
+        let lastPressAt = 0;
         // 手势中途退出（超时/取消/异常）必须回收已按下的按键，
         // 否则 renderer 停在按下态，后续 click/drag 会被当成继续拖拽
         const releaseHeld = async (): Promise<void> => {
@@ -123,6 +128,13 @@ export async function handleRawMouse(
             const requested = action.button ?? "left";
             const isPressed = action.kind === "pressed";
             const isReleased = action.kind === "released";
+            if (isPressed) {
+              const sinceLast = Date.now() - lastPressAt;
+              if (lastPressAt > 0 && sinceLast < CLICK_GAP_MS) {
+                await new Promise((r) => setTimeout(r, CLICK_GAP_MS - sinceLast));
+              }
+              lastPressAt = Date.now();
+            }
             // 按压中的 moved/released 跟随按住的键：released 必须释放 pressed 记下的那个键
             const button = isPressed || !held ? requested : heldButton;
             // markSent 内含取消/超时检查，与 wheel/drag 时序对齐：首个事件派发前调用
