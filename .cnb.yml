@@ -1,10 +1,17 @@
 # CNB 镜像流水线：GitHub 为唯一真源，本仓库（cnb.cool/xqitw/BrowserSkill）为纯镜像
 # + 国内 `bsk update` 源（直连 CNB Release 附件 latest/download；早年的 update-manifest
-# 孤儿分支方案已废弃）。本文件由 GH 侧 main 统一维护，CNB 侧流水线跑时 force 镜像对齐 GH。
-# 镜像逻辑单一入口 scripts/mirror-cnb.mjs（幂等全量对齐 + 收尾校验）：
-# - 本文件：cron 两小时一轮兜底 + CNB 收到 push 时对齐；
-# - GH 侧 sync-cnb.yml：发版 workflow 完成后主动触发同一脚本保时效。
-# 抢先/重复/并发跑均幂等收敛，最后完成者胜且经收尾校验。
+# 孤儿分支方案已废弃）。本文件由 GH 侧 main 统一维护。
+#
+# 镜像逻辑单一入口 scripts/mirror-cnb.mjs（幂等全量对齐 + 收尾校验），在 CNB 流水线
+# 内执行：附件直传带构建 SN 出生证明（云原生构建官方认证），CNB 写走流水线内置令牌、
+# GH 读走 imports 的 GH_TOKEN——零 GH secrets 管理负担（2026-12-30 拍板迁移）。
+#
+# 触发面：
+# - GH 侧 sync-cnb.yml（通知器）：发版 workflow 完成 / main push → OpenAPI
+#   POST /-/build/start 触发 main 分支的 api_trigger 事件（及时路径）；
+# - 本仓库收到 push（镜像自身推回 main/tags）：幂等确认；
+# - cron 每日一次兜底（GH Actions 故障域隔离）。
+# 抢先/重复/并发跑均幂等收敛，谁后完成谁过收尾校验。
 
 .mirror: &mirror
   imports:
@@ -33,6 +40,15 @@ main:
   push:
     - name: mirror-from-github
       <<: *mirror
-  "crontab: 23 */2 * * *":
+  api_trigger:
+    - name: mirror-from-github
+      <<: *mirror
+  # 分支详情页「手动同步镜像」按钮的人工应急入口（.cnb/web_trigger.yml）：
+  # 平台契约按钮仅可触发 web_trigger_* 事件，与 api_trigger（程序化通知）
+  # 分属两个事件键、跑同一 mirror
+  web_trigger_sync_mirror:
+    - name: mirror-from-github
+      <<: *mirror
+  "crontab: 17 3 * * *":
     - name: scheduled-mirror-from-github
       <<: *mirror
